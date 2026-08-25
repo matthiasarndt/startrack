@@ -28,5 +28,5 @@ if __name__ == "__main__":
 
     # Create image object from astrophoto
     astro_photo = FrameStack(data_directory=data_dir, n_aligning_stars=n_aligning_stars, verbosity=0, ref_frame_name="20210212210734 [ISO400] [60.2s] [f4.7] [288mm].NEF", max_cores=4)
-    astro_photo.compute_stack()
-    # astro_photo.convert_to_stacked_image()
+    #astro_photo.compute_stack()
+    astro_photo.convert_to_stacked_image()

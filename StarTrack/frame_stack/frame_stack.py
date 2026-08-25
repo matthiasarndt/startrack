@@ -15,8 +15,9 @@ from StarTrack import LightFrame
 from StarTrack.frame_stack.frame_aligner import FrameAligner
 from StarTrack.frame_stack.frame_tuner import FrameTuner
 from StarTrack.light_frame.frame_reader import FrameReader
-from StarTrack.frame_stack.stacking_algorithm import StackingAlgorithm
+from StarTrack.frame_stack.integration_method import IntegrationMethod
 from StarTrack.common.config import Config
+from StarTrack.common.utils import delete_previous_output, list_data_in_directory
 
 # Define named tuples required for parallelisation
 frameTuningArgs = namedtuple("frameTuningArgs", ["frame", "n_desired_stars"])
@@ -54,7 +55,7 @@ class FrameStack:
         verbosity: int = 0
         n_aligning_stars: int = 5
         threshold_override: int = None
-        stacking_algorithm: str = 'mean' # TODO: Implement the following - 'sigma_clipping', 'mean_pixel_rejection', 'median', 'SNR weighted mean average'
+        integration_method: str = 'median'
         max_cores: int = 5
 
     def __init__(self, **kwargs):
@@ -84,7 +85,7 @@ class FrameStack:
             mkdir(self.inputs.stack_directory)
 
         # Determine the reference image and therefore the dimensions of the reference image
-        self.frame_list = _list_data_in_directory(self.inputs.data_directory)
+        self.frame_list = list_data_in_directory(self.inputs.data_directory)
         print(f"Indexing image data directory: {self.inputs.data_directory}")
 
         # Determine index of reference frame
@@ -115,7 +116,7 @@ class FrameStack:
         """
 
         self.output_directory.mkdir(parents=True, exist_ok=True)
-        _delete_previous_output(directory=self.output_directory, output_list=["reference_frame_mono.jpg", "reference_frame_rgb.jpg", "stacked_frames_mono.jpg", "stacked_frames_rgb.jpg"])
+        delete_previous_output(directory=self.output_directory, output_list=["reference_frame_mono.jpg", "reference_frame_rgb.jpg", "stacked_frames_mono.jpg", "stacked_frames_rgb.jpg"])
 
         # By default, tuning is set to 1:
         flag_tuning = True
@@ -210,7 +211,13 @@ class FrameStack:
         """
 
         print("Stacking data ...")
-        _delete_previous_output(self.output_directory,
+
+        project_config = Config(Path(self.output_directory))
+        project_data = project_config.read_parameters()
+        self.frame_shape = project_data['frame_shape']
+        self.stack_shape = project_data['stack_shape']
+
+        delete_previous_output(self.output_directory,
                                 output_list=["stacked_frame_mono.tiff", "stacked_frame_rgb.tiff"])
 
         # Create memory mapped array to read data. A new variable is created to ensure this data is read only!
@@ -241,6 +248,8 @@ class FrameStack:
         chunk_start = 0
         chunk_end = chunk_width
 
+        integrator = IntegrationMethod(name=self.inputs.integration_method)
+
         # Loop through each chunk, read data, and stack
         for i_chunk in range(1, n_chunks + 1):
 
@@ -252,11 +261,11 @@ class FrameStack:
 
             # Apply stacking method (currently only "mean" implemented)
 
-            # The code below is included as a placeholder for future integration with the StackingAlgorithm class.
+            # The code below is included as a placeholder for future integration with the StackingAlgorithm class
             # if self.inputs.stacking_algorithm == 'mean':
                 # stacked_array[:, chunk_start:chunk_end, :] = np.mean(chunk_array, axis=0)
 
-            stacked_array[:, chunk_start:chunk_end, :] = StackingAlgorithm(chunk_array=chunk_array,method="mean").run()
+            stacked_array[:, chunk_start:chunk_end, :] = integrator.apply(chunk_array)
 
             # Update the chunk parameters
             chunk_start = chunk_start + chunk_width
@@ -305,7 +314,7 @@ class FrameStack:
             LightFrame: The fully tuned reference frame object.
         """
 
-        _delete_previous_output(directory=self.output_directory, output_list=["project_parameters.json"])
+        delete_previous_output(directory=self.output_directory, output_list=["project_parameters.json"])
 
         # Tune threshold with light_tuning instance of LightFrame. Delete once generated, to reduce memory usage
         if self.threshold == -1:
@@ -395,22 +404,6 @@ class FrameStack:
 
         with open(config_path / "parameter_config.json", "w") as json_file:
             json.dump(stack_parameters,json_file, indent=4)
-
-def _delete_previous_output(directory, output_list):
-
-    for output_image in output_list:
-        if output_image in os.listdir(directory): os.remove(os.path.join(directory, output_image))
-
-def _list_data_in_directory(directory):
-
-    image_files = []
-    all_files = os.listdir(directory)
-
-    for file in all_files:
-        if os.path.isfile(Path(directory, file)):
-            image_files.append(file)
-
-    return image_files
 
 def _worker_process_with_tuning(solver_initialisation_args):
 

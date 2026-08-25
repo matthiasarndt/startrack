@@ -46,7 +46,7 @@ class Config:
         # Find json file and raise error if not found
         json_path = self.config_path
         if not json_path.is_file():
-            raise FileNotFoundError(f"Tuned parameters not found at: {json_path}")
+            raise FileNotFoundError(f"Project config not found at: {json_path}")
         with open(json_path, "r") as f:
             data = json.load(f)
 
