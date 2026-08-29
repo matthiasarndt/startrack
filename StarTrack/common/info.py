@@ -1,4 +1,3 @@
-
 class Info:
     print_info = True
 
@@ -22,7 +21,7 @@ class Info:
                                       \
                                        \  
 
-Version: 0.3.4
+Version: 0.3.6
 Author: Matthias Arndt 				                        
             '''
             print(logo)

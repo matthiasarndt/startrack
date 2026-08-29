@@ -1,16 +1,12 @@
-
-# TODO: Add a plotting feature, to show a light_frame with stars identified.
-
-# Dependencies
+import tracemalloc
 from dataclasses import dataclass
 from pathlib import Path
-import tracemalloc
 from StarTrack.light_frame.star_alignment_vectors import StarAlignmentVectors
 from StarTrack.light_frame.star_filter import StarFilter
 from StarTrack.light_frame.frame_reader import FrameReader
 from StarTrack.light_frame.star_field import Starfield
 
-
+# TODO: Add a plotting feature, to show a light_frame with stars identified.
 class LightFrame:
     """Manages the analysis of a single astronomical image (light frame).
 

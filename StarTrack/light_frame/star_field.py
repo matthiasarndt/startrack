@@ -1,11 +1,9 @@
-
-# Dependencies
 import math
 import numpy as np
 from PIL import Image, ImageFilter
 from matplotlib import pyplot as plt
-from StarTrack.light_frame.utils import Utils
-from sklearn.cluster import KMeans, MiniBatchKMeans, AgglomerativeClustering
+from StarTrack.astrometry.blob_extraction import identify_pixels_in_blobs
+from sklearn.cluster import KMeans, MiniBatchKMeans
 from sklearn.metrics import silhouette_score
 from sklearn.utils import resample
 
@@ -16,7 +14,7 @@ class Starfield:
 
     def count_stars(self, *args):
 
-        # it can take incredibly long for this to run if the number of clusters is too high, so capped at 50
+        # It can take incredibly long for this to run if the number of clusters is too high, so capped at 100
         if len(self.state.pixels_in_clusters) > 100:
             if self.inputs.verbosity > 1:
                 print(f"Determining star count, resolving pixel clusters with a maximum cluster count of 100")
@@ -25,35 +23,33 @@ class Starfield:
             if self.inputs.verbosity > 0: print(f"Assessing up to {len(self.state.pixels_in_clusters)} clusters!")
             cluster_size_list = range(2, len(self.state.pixels_in_clusters))
 
-        # loop through potential cluster sizes and produce silhouette scores
+        # Loop through potential cluster sizes and produce silhouette scores
         silhouette_score_list = []
 
-        # downsample the fitting data to speed up assessment if over 10,000 pixels identified
+        # Downsample the fitting data to speed up assessment if over 10,000 pixels identified
         max_n_pixels = 2000
         if len(self.state.pixels_in_clusters) > max_n_pixels:
             fitting_array = resample(self.state.pixels_in_clusters, n_samples=max_n_pixels, random_state=42)
         else:
             fitting_array = self.state.pixels_in_clusters
 
-        # run an analysis with MiniBatchKMeans on fitting data to speed up assesment
+        # Run an analysis with MiniBatchKMeans on fitting data to speed up assesment
         for k in cluster_size_list:
 
-            # mini batch k means is used to reduce computational overhead for initial calculations
+            # Mini batch k means is used to reduce computational overhead for initial calculations
             kmeans = MiniBatchKMeans(n_clusters=k, random_state=42)
             labels = kmeans.fit_predict(fitting_array)
 
-            # set to not use more than one thread, as this objects may be called within parallelisation
+            # Set to not use more than one thread, as this objects may be called within parallelisation
             score = silhouette_score(fitting_array, labels, n_jobs=1)
             silhouette_score_list.append(score)
 
-        # determine ideal number of clusters
+        # Determine ideal number of clusters
         silhouette_score_list = np.array(silhouette_score_list)
         self.state.n_clusters = np.array(cluster_size_list)[np.argmax(silhouette_score_list)]
 
-        # print outputs
         if self.inputs.verbosity > 0: print(f"{self.state.n_clusters} clusters detected in {self.inputs.frame_name}")
 
-        # plot silhouette scores
         if self.inputs.verbosity > 1:
             plt.plot(cluster_size_list, silhouette_score_list, marker='o')
             plt.title("Silhouette Score vs Number of Clusters (KMeans)")
@@ -137,9 +133,10 @@ class Starfield:
             iterate = True
 
             # perform the first calculation
-            filtered_space = Utils.local_density_filter(search_array=input_array,
-                                                        star_detect_radius=r_iteration,
-                                                        star_detect_pixels=(math.pi * r_iteration ** 2))
+            filtered_space = identify_pixels_in_blobs(search_array=input_array,
+                                                      search_distance=r_iteration,
+                                                      minimum_pixels_for_blob=(math.pi * r_iteration ** 2)
+                                                      )
             n_spots_iteration = count_spots(filtered_space)
 
             # continue to calculate values until the residual drops to 0
@@ -156,18 +153,13 @@ class Starfield:
                 r_iteration = r_iteration * iteration_multiplier
 
                 # update values
-                filtered_space = Utils.local_density_filter(search_array=input_array,
-                                                            star_detect_radius=r_iteration,
-                                                            star_detect_pixels=(math.pi * r_iteration ** 2))
+                filtered_space = identify_pixels_in_blobs(search_array=input_array,
+                                                          search_distance=r_iteration,
+                                                          minimum_pixels_for_blob=(math.pi * r_iteration ** 2)
+                                                          )
                 n_spots_iteration = count_spots(filtered_space)
 
             return filtered_space
-
-        def assess_star_symmetry(search_array):
-
-            symmetry_score = 1
-
-            return symmetry_score
 
         def catalogue_single_star(i_cluster):
 
