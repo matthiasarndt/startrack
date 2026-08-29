@@ -38,7 +38,7 @@ class FrameAligner:
         """
 
         # calculate star alignment vectors from the biggest star:
-        StarAlignmentVectors(self.ref_frame).compute_from_biggest_star()
+        StarAlignmentVectors(self.ref_frame).compute_vectors_from_largest_star()
         centroids = self.ref_frame.centroid_list
         i_ref = self.ref_frame.i_ref_star
 
@@ -79,7 +79,7 @@ class FrameAligner:
                 print(self.addition_frame.centroid_list)
 
             # calculate star alignment vectors from the index star:
-            StarAlignmentVectors(self.addition_frame).from_index_star(i_star)
+            StarAlignmentVectors(self.addition_frame).compute_vectors_from_index_star(i_star)
 
             # debugging information:
             if __name__ == '__main__':

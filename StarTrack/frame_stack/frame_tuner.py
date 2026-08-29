@@ -4,7 +4,6 @@ from scipy.optimize import least_squares, fsolve, bisect
 from StarTrack.light_frame.frame_reader import FrameReader
 from StarTrack.light_frame.light_frame import LightFrame
 from StarTrack.light_frame.star_field import Starfield
-from StarTrack.light_frame.star_filter import StarFilter
 
 class FrameTuner:
     """Handles optimisation of image processing parameters for astronomical star detection.
@@ -75,15 +74,13 @@ class FrameTuner:
         # Run processing and find residual
         if self.frame.inputs.verbosity > 0: print(f"Assessing threshold: {x}")
         FrameReader(self).pre_process()
-        StarFilter(self).local_density()
-
+        # StarFilter(self).local_density()
+        Starfield(self).count_stars()
         # Assume high residual
         z = 1000
 
         # Only run this if pixels are detected
-        if len(self.frame.pixels_in_clusters) > 0:
-
-            Starfield(self).count_stars()
+        if self.frame.n_clusters > 0:
 
             if case == "upper_bound":
                 if self.frame.n_clusters > count:
@@ -129,9 +126,9 @@ class FrameTuner:
 
         self.frame.inputs = replace(self.frame.inputs, star_detect_pixels=x_evaluate)
 
-        StarFilter(self.frame).local_density()
+        Starfield(self.frame).count_stars()
 
-        if len(self.frame.pixels_in_clusters) > 0:
+        if self.frame.n_clusters > 0:
             Starfield(self.frame).count_stars()
             residual = n_desired_clusters - self.frame.n_clusters
         else:

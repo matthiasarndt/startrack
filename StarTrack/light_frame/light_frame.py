@@ -2,7 +2,6 @@ import tracemalloc
 from dataclasses import dataclass
 from pathlib import Path
 from StarTrack.light_frame.star_alignment_vectors import StarAlignmentVectors
-from StarTrack.light_frame.star_filter import StarFilter
 from StarTrack.light_frame.frame_reader import FrameReader
 from StarTrack.light_frame.star_field import Starfield
 
@@ -68,17 +67,17 @@ class LightFrame:
         """
 
         FrameReader(self).pre_process()
-        StarFilter(self).local_density()
+        #StarFilter(self).local_density()
         Starfield(self).count_stars()
         Starfield(self).register_stars()
-        StarAlignmentVectors(self).compute_from_biggest_star()
+        StarAlignmentVectors(self).compute_vectors_from_largest_star()
 
         return self
 
     def register_stars_and_alignment_vectors(self):
 
         Starfield(self).register_stars()
-        StarAlignmentVectors(self).compute_from_biggest_star()
+        StarAlignmentVectors(self).compute_vectors_from_largest_star()
 
         return self
 

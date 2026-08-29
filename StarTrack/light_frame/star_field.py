@@ -2,7 +2,7 @@ import math
 import numpy as np
 from PIL import Image, ImageFilter
 from matplotlib import pyplot as plt
-from StarTrack.astrometry.blob_extraction import identify_pixels_in_blobs
+from StarTrack.astrometry.blob_extraction import identify_pixels_in_blobs, count_blobs_with_flood_fill
 from sklearn.cluster import KMeans, MiniBatchKMeans
 from sklearn.metrics import silhouette_score
 from sklearn.utils import resample
@@ -13,6 +13,14 @@ class Starfield:
         self.inputs = self.state.inputs
 
     def count_stars(self, *args):
+
+        # TODO: Make this check the length of pixels in clusters, if it is 0, then just return 0, that way FrameTuner doesn't need the handle the logic on it's end. Once this has been done, star_filter can be deleted!
+
+        _,self.state.pixels_in_clusters = identify_pixels_in_blobs(search_array=self.state.threshold_array, search_distance=self.inputs.star_detect_radius, minimum_pixels_for_blob=self.inputs.star_detect_pixels)
+
+        if len(self.state.pixels_in_clusters) == 0:
+            self.state.n_clusters = 0
+            return self
 
         # It can take incredibly long for this to run if the number of clusters is too high, so capped at 100
         if len(self.state.pixels_in_clusters) > 100:
@@ -62,57 +70,6 @@ class Starfield:
 
     def register_stars(self, *args):
 
-        def count_spots(search_array):
-            # a flood fill algorithm which will rapidly count stars, this is less accurate than the k-means clustering
-            # used for more complex tasks, but it is good as a quick check here
-
-            # flood fill sub-function which is called by all pixels that are searched
-            def flood_fill(x_start, y_start):
-
-                # initialise a co-ordinate search list, with tuples of individual co-ordinates inside
-                search_coords = [(x_start, y_start)]
-
-                # continue searching as long as there are pixels inside the search_coords list
-                while search_coords:
-                    # remove the x_start and y_start co-ordinates from the search_coords list, and extract them as x and y
-                    x_search, y_search = search_coords.pop()
-
-                    # make boundary check first
-                    is_within_bounds = (0 <= x_search < height) and (0 <= y_search < width)
-
-                    # if this check passes, check for bright pixels and if the pixel has previously been visited
-                    if is_within_bounds:
-                        is_bright_pixel = search_array[x_search, y_search] == 255
-                        is_not_visited = not visited_array[x_search, y_search]
-
-                        # if all conditions are satisfied, continue the search!
-                        if is_bright_pixel and is_not_visited:
-                            visited_array[x_search, y_search] = True
-
-                            # four connected pixels are added
-                            search_coords.extend([
-                                (x_search - 1, y_search),
-                                (x_search + 1, y_search),
-                                (x_search, y_search - 1),
-                                (x_search, y_search + 1)])
-
-            # initialise
-            search_array = search_array.copy()
-            visited_array = np.zeros_like(search_array, dtype=bool)
-            height, width = search_array.shape
-            count = 0
-
-            # search all bright pixels inside the search array
-            for x_pixel in range(height):
-                for y_pixel in range(width):
-
-                    # if the bright pixel has not been identified as being connected to another bright pixel, run the algorithm and increase count by 1
-                    if search_array[x_pixel, y_pixel] == 255 and not visited_array[x_pixel, y_pixel]:
-                        flood_fill(x_pixel, y_pixel)
-                        count += 1
-
-            return count
-
         def bound_star(coords, perimeter_expansion):
 
             x_max = int(max(coords[:, 0]) + perimeter_expansion)
@@ -133,11 +90,11 @@ class Starfield:
             iterate = True
 
             # perform the first calculation
-            filtered_space = identify_pixels_in_blobs(search_array=input_array,
+            filtered_space,_ = identify_pixels_in_blobs(search_array=input_array,
                                                       search_distance=r_iteration,
                                                       minimum_pixels_for_blob=(math.pi * r_iteration ** 2)
                                                       )
-            n_spots_iteration = count_spots(filtered_space)
+            n_spots_iteration = count_blobs_with_flood_fill(filtered_space)
 
             # continue to calculate values until the residual drops to 0
             while iterate:
@@ -153,11 +110,11 @@ class Starfield:
                 r_iteration = r_iteration * iteration_multiplier
 
                 # update values
-                filtered_space = identify_pixels_in_blobs(search_array=input_array,
+                filtered_space,_ = identify_pixels_in_blobs(search_array=input_array,
                                                           search_distance=r_iteration,
                                                           minimum_pixels_for_blob=(math.pi * r_iteration ** 2)
                                                           )
-                n_spots_iteration = count_spots(filtered_space)
+                n_spots_iteration = count_blobs_with_flood_fill(filtered_space)
 
             return filtered_space
 
@@ -194,7 +151,7 @@ class Starfield:
             bounded_star_threshold = (bounded_star_threshold_blur_array > 100) * 255
 
             # find the number of spots
-            n_spots = count_spots(search_array=bounded_star_threshold)
+            n_spots = count_blobs_with_flood_fill(search_array=bounded_star_threshold)
 
             # delete data which is no longer required to free up memory
             del bounded_star_threshold_img, bounded_star_threshold_img_blur, bounded_star_threshold_blur_array
