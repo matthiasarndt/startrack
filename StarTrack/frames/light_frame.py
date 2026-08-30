@@ -1,11 +1,12 @@
 import tracemalloc
 from dataclasses import dataclass
 from pathlib import Path
-from StarTrack.light_frame.star_alignment_vectors import StarAlignmentVectors
-from StarTrack.light_frame.frame_reader import FrameReader
-from StarTrack.light_frame.star_field import Starfield
+from StarTrack.frames.star_alignment_vectors import StarAlignmentVectors
+from StarTrack.frames.frame_loader import FrameLoader
+from StarTrack.frames.star_field import Starfield
+from StarTrack.astrometry.geometry import compute_vectors_from_largest_star
 
-# TODO: Add a plotting feature, to show a light_frame with stars identified.
+# TODO: Add a plotting feature, to show a frames with stars identified.
 class LightFrame:
     """Manages the analysis of a single astronomical image (light frame).
 
@@ -19,7 +20,7 @@ class LightFrame:
         mono_array (np.array): The grayscale version of the image.
         n_clusters (int): The total number of stars found in the image.
         centroid_list (list): The (x, y) pixel locations of found stars.
-        ref_vectors (list): Math vectors used to align this frame with others.
+        ref_distances (list): Math vectors used to align this frame with others.
 
     Args:
         **kwargs: Settings passed to the FrameInputs dataclass (e.g.,
@@ -50,7 +51,7 @@ class LightFrame:
         self.n_clusters = None
         self.centroid_list = None
         self.magnitude_list = None
-        self.ref_vectors = None
+        self.ref_distances = None
         self.ref_angles = None
         self.ref_star = None
         self.i_ref_star = None
@@ -66,11 +67,11 @@ class LightFrame:
             LightFrame: The current object with all star data filled in.
         """
 
-        FrameReader(self).pre_process()
-        #StarFilter(self).local_density()
+        FrameLoader(self).pre_process()
         Starfield(self).count_stars()
         Starfield(self).register_stars()
-        StarAlignmentVectors(self).compute_vectors_from_largest_star()
+
+        self.ref_distances, self.ref_angles = compute_vectors_from_largest_star(centroid_list=self.centroid_list, magnitude_list=self.magnitude_list)
 
         return self
 
@@ -90,26 +91,10 @@ class LightFrame:
             tuple: The (height, width) of the image in pixels.
         """
 
-        FrameReader(self).pre_process()
+        FrameLoader(self).pre_process()
 
         return self.mono_array.shape
 
 
-if __name__ == "__main__":
-
-    tracemalloc.start()
-
-    data_dir = Path(r"D:\_Local\OneDrive\Astronomy\StarTrack\dev\raw_data_m82")
-    verbosity = 1
-    light = LightFrame(frame_directory=data_dir, frame_name="L_0173.jpg", verbosity=verbosity, star_detect_pixels=500.5, threshold=231)
-    # light.tune_threshold() - Tuning functionality no longer included in light_frame object, so ths command is now defunct!
-
-    # Memory profiling
-    snapshot = tracemalloc.take_snapshot()
-    for stat in snapshot.statistics('lineno')[:10]:
-        print(stat)
-    top_stats = snapshot.statistics('lineno')
-    total = sum(stat.size for stat in top_stats)
-    print(f"\nTotal memory allocated (tracemalloc): {total / (1024 ** 2):.2f} MiB")
 
 

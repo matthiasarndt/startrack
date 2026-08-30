@@ -1,9 +1,9 @@
 from dataclasses import replace
 from pathlib import Path
 from scipy.optimize import least_squares, fsolve, bisect
-from StarTrack.light_frame.frame_reader import FrameReader
-from StarTrack.light_frame.light_frame import LightFrame
-from StarTrack.light_frame.star_field import Starfield
+from StarTrack.frames.frame_loader import FrameLoader
+from StarTrack.frames.light_frame import LightFrame
+from StarTrack.frames.star_field import Starfield
 
 class FrameTuner:
     """Handles optimisation of image processing parameters for astronomical star detection.
@@ -73,7 +73,7 @@ class FrameTuner:
 
         # Run processing and find residual
         if self.frame.inputs.verbosity > 0: print(f"Assessing threshold: {x}")
-        FrameReader(self).pre_process()
+        FrameLoader(self).pre_process()
         # StarFilter(self).local_density()
         Starfield(self).count_stars()
         # Assume high residual
@@ -115,7 +115,7 @@ class FrameTuner:
                 bound (1000) have the same sign.
         """
 
-        FrameReader(self.frame).pre_process()
+        FrameLoader(self.frame).pre_process()
 
         bisect(self._evaluate_star_detect_pixels, 1, 1000, args=n_desired_clusters, xtol=0.1)
 

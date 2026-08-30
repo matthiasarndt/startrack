@@ -14,7 +14,7 @@ from tifffile import tifffile
 from StarTrack import LightFrame
 from StarTrack.frame_stack.frame_aligner import FrameAligner
 from StarTrack.frame_stack.frame_tuner import FrameTuner
-from StarTrack.light_frame.frame_reader import FrameReader
+from StarTrack.frames.frame_loader import FrameLoader
 from StarTrack.frame_stack.integration_method import IntegrationMethod
 from StarTrack.common.config import Config
 from StarTrack.common.utils import delete_previous_output, list_data_in_directory
@@ -149,7 +149,7 @@ class FrameStack:
                                              shape=self.stack_shape)
 
         # Store light_ref mono & r/g/b data
-        ref_rgb_frame = FrameReader.read_rgb(light_ref)
+        ref_rgb_frame = FrameLoader.read_rgb(light_ref)
         aligned_stack_write[0, :, :, :] = np.stack([
                                                     light_ref.mono_array,
                                                     np.array(ref_rgb_frame.getchannel('R')),

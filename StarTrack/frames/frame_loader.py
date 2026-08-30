@@ -3,7 +3,9 @@ import rawpy
 from PIL import Image, ImageFilter
 from pathlib import Path
 
-class FrameReader:
+# TODO: Redo this with composition
+
+class FrameLoader:
     def __init__(self, state):
         # Separate  inputs (immutable) from state (mutable, and will be used later on in processing)
         self.state = state
@@ -11,12 +13,7 @@ class FrameReader:
 
     def read_rgb(self, *args):
 
-        if self.inputs.verbosity > 0: print(f"Loading {self.inputs.frame_directory}\\{self.inputs.frame_name}")
-
-        # Find image path
         read_path = Path(self.inputs.frame_directory) / self.inputs.frame_name
-
-        # Decide on path and  import
         if read_path.suffix.lower() == ".nef":
             with rawpy.imread(str(read_path)) as raw:
                 rgb_array_raw = raw.postprocess(use_camera_wb=True, output_bps=8)
@@ -24,7 +21,6 @@ class FrameReader:
         elif read_path.suffix.lower() in [".jpg", ".jpeg", ".png"]:
             rgb_frame = Image.open(read_path)
         else:
-            # Raise error if file type is not supported
             raise TypeError("Unsupported file type!")
 
         return rgb_frame

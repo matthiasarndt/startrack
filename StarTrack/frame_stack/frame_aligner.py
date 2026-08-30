@@ -6,8 +6,8 @@ from pathlib import Path
 from matplotlib import pyplot as plt
 from skimage.transform import estimate_transform, warp
 from StarTrack import LightFrame
-from StarTrack.light_frame.star_alignment_vectors import StarAlignmentVectors
-from StarTrack.light_frame.frame_reader import FrameReader
+from StarTrack.frames.star_alignment_vectors import StarAlignmentVectors
+from StarTrack.frames.frame_loader import FrameLoader
 
 class FrameAligner:
     def __init__(self, ref_frame, align_frame):
@@ -119,7 +119,7 @@ class FrameAligner:
         alignment_transform = estimate_transform('affine', self.coords_addition, self.coords_ref)
 
         # apply warp with inverse transform:
-        rgb_frame = FrameReader.read_rgb(self.addition_frame)
+        rgb_frame = FrameLoader.read_rgb(self.addition_frame)
         self.addition_aligned_array_mono = _warp_array(array=np.array(rgb_frame.convert('L')),transform=alignment_transform)
         self.addition_aligned_array_r = _warp_array(array=np.array(rgb_frame.getchannel('R')),transform=alignment_transform)
         self.addition_aligned_array_g = _warp_array(array=np.array(rgb_frame.getchannel('G')),transform=alignment_transform)
@@ -200,8 +200,8 @@ class StarPatternMatcher:
         # Multiple stars are within the search angle. to isolate the correct alignment star, a further search is done on radius:
         # Tolerance scaled to account for order of magnitude difference between radiance and pixel distance
         else:
-            filter_distance = self.frame_main.ref_vectors[i_primary_star_candidate]
-            i_ref_distance_list = np.where(np.abs(self.frame_addition.ref_vectors - filter_distance) < self.radius_scale * tol)[0]
+            filter_distance = self.frame_main.ref_distances[i_primary_star_candidate]
+            i_ref_distance_list = np.where(np.abs(self.frame_addition.ref_distances - filter_distance) < self.radius_scale * tol)[0]
             i_ref_angle = np.intersect1d(i_ref_angle_list, i_ref_distance_list)[0]
 
             # Debugging information:
@@ -210,7 +210,7 @@ class StarPatternMatcher:
                 print(f"Successfully identified alignment star, with reference angle index: {i_ref_angle}")
                 print("Details:")
                 print(f"Target distance: {filter_distance}")
-                print(f"Reference vector distance: {self.frame_addition.ref_vectors}")
+                print(f"Reference vector distance: {self.frame_addition.ref_distances}")
 
         # Co-ordinates of non-reference stars flagged by the indices above are extracted:
         # The indices in the main array of star centroids is found here, based on the exact star co-ordinates provided above

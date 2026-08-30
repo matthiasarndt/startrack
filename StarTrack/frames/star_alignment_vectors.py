@@ -23,7 +23,7 @@ class StarAlignmentVectors:
         delta = self.state.non_ref_stars - self.state.ref_star
 
         # Calculation of angles and vectors
-        self.state.ref_vectors = np.linalg.norm(delta, axis=1)
+        self.state.ref_distances = np.linalg.norm(delta, axis=1)
         self.state.ref_angles = np.arctan2(delta[:, 1], delta[:, 0])
 
         # Output messages
@@ -31,7 +31,7 @@ class StarAlignmentVectors:
             print(f"Reference star position: {self.state.ref_star}")
             print(f"Reference star magnitude: {self.state.magnitude_list[self.state.i_ref_star]}")
             print(f"Vectors from reference star (index {self.state.i_ref_star} in star_centroid_list):")
-            print(self.state.ref_vectors)
+            print(self.state.ref_distances)
             print(f"Angles from reference star (index {self.state.i_ref_star} in star_centroid_list):")
             print(self.state.ref_angles)
 
