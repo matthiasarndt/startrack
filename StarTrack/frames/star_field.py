@@ -1,18 +1,14 @@
-import math
 import numpy as np
-from PIL import Image, ImageFilter
-from matplotlib import pyplot as plt
-from StarTrack.astrometry.blob_extraction import identify_pixels_in_blobs, count_blobs_with_flood_fill, isolate_largest_blob, create_blob_bounding_box, count_blobs_with_kmeans
+from StarTrack.astrometry.blob_extraction import identify_pixels_in_blobs, count_blobs_with_kmeans
+from StarTrack.astrometry.star_detection import _compute_star_metrics, _plot_detected_stars
 from sklearn.cluster import KMeans, MiniBatchKMeans
-from sklearn.metrics import silhouette_score
-from sklearn.utils import resample
 
 class Starfield:
     def __init__(self, state):
         self.state = state
         self.inputs = self.state.inputs
 
-    def count_stars(self, *args):
+    def count_detected_stars(self, *args):
 
         _,self.state.pixels_in_clusters = identify_pixels_in_blobs(search_array=self.state.threshold_array, search_distance=self.inputs.star_detect_radius, minimum_pixels_for_blob=self.inputs.star_detect_pixels)
 
@@ -20,99 +16,7 @@ class Starfield:
 
         return self
 
-    def register_stars(self, *args):
-
-        def catalogue_single_star(i_cluster):
-
-            # find the indices of all the labels
-            i_label = np.where(labels == i_cluster)
-
-            # find the coordinates of all stars in a cluster
-            cluster_coords = self.state.pixels_in_clusters[i_label]
-
-            # create the bounding box, finding the maximum and minimum x/y co-ordinates
-            max_x, min_x, max_y, min_y = create_blob_bounding_box(coords=cluster_coords, perimeter_expansion=2)
-
-            # create an array with just the cropped star in it - this uses .copy(), but really it should be refactored to not need copy - look into this!
-            bounded_star = self.state.mono_array[min_y:max_y, min_x:max_x]
-
-            # provide a lower bound for star detection
-            threshold = self.inputs.threshold - 20
-
-            # threshold the bounded star to isolate the star and remove the background space
-            bounded_star_threshold = np.where(bounded_star > threshold, 255, 0)
-
-            # convert the bounded star threshold from an array into an image format
-            bounded_star_threshold_img = Image.fromarray(bounded_star_threshold.astype(np.uint8))
-
-            # blur the imaage to remove noise
-            bounded_star_threshold_img_blur = bounded_star_threshold_img.filter(ImageFilter.GaussianBlur(radius=2))
-
-            # convert the blurred image back to an array
-            bounded_star_threshold_blur_array = np.array(bounded_star_threshold_img_blur)
-
-            # update bounded_star_threshold with the blurred image instead,to reduce the impact of noise. pixels above threshold become 255, others 0
-            bounded_star_threshold = (bounded_star_threshold_blur_array > 100) * 255
-
-            # find the number of spots
-            n_spots = count_blobs_with_flood_fill(search_array=bounded_star_threshold)
-
-            # delete data which is no longer required to free up memory
-            del bounded_star_threshold_img, bounded_star_threshold_img_blur, bounded_star_threshold_blur_array
-
-            # create empty mask of star field
-            starfield_mask = np.zeros_like(self.state.mono_array)
-
-            # check how many spots there are
-            if 0 < n_spots < 6:
-
-                if n_spots == 1:
-                    bounded_star_filtered = np.where(bounded_star < threshold, 0, bounded_star) # can i just replace this with bounded_star_threshold
-                    starfield_mask[min_y:max_y, min_x:max_x] = bounded_star_filtered
-
-                elif 1 < n_spots < 6:
-
-                    # calculate the radius of an average sized star
-                    n_bright_pixels = np.array(np.where(bounded_star_threshold == 255)).shape[1]
-                    mean_bright_spot_area = n_bright_pixels / n_spots
-                    mean_bright_spot_radius = math.sqrt(mean_bright_spot_area/math.pi)
-                    bounded_star_filtered = isolate_largest_blob(input_array=bounded_star_threshold,detection_rad_guess=mean_bright_spot_radius)
-                    starfield_mask[min_y:max_y, min_x:max_x] = bounded_star_filtered
-
-                    # plot filtered box for debugging
-                    if self.inputs.verbosity > 1:
-                        plt.imshow(bounded_star_filtered, cmap='gray')
-                        plt.show()
-
-                # plot the filtered box mask overlaid on the frame for debugging
-                if self.inputs.verbosity > 1:
-                    plt.imshow(starfield_mask, cmap='gray')
-                    plt.show()
-
-                # find the intensity of the cluster
-                cluster_intensity = int(np.sum(starfield_mask))
-
-                if cluster_intensity == 0:
-                    cluster_intensity = np.nan
-                    cluster_centroid = [np.nan, np.nan]
-                else:
-                    # find the centroid by weighting against the intensity of each pixel.
-                    # in the case that the centroid cannot be calculated (value error, zero division error) label as NaN
-                    try:
-                        y_indices, x_indices = np.indices(starfield_mask.shape)
-                        x_centroid = np.sum(x_indices * starfield_mask) / cluster_intensity
-                        y_centroid = np.sum(y_indices * starfield_mask) / cluster_intensity
-                        cluster_centroid = [float(x_centroid), float(y_centroid)]
-                    except (ValueError, ZeroDivisionError):
-                        cluster_intensity = np.nan
-                        cluster_centroid = [np.nan, np.nan]
-
-            # if over three stars are identified, assume it's a false detection and ignore
-            else:
-                cluster_intensity = np.nan
-                cluster_centroid = [np.nan, np.nan]
-
-            return cluster_centroid, cluster_intensity
+    def characterise_detected_stars(self, *args):
 
         # k means, labels for correct number of clusters
         kmeans = KMeans(n_clusters=self.state.n_clusters, random_state=42)
@@ -124,7 +28,9 @@ class Starfield:
 
         #  catalogue properties for each star - note that this will be unsorted!
         for i_star in range(0, self.state.n_clusters):
-            centroid, intensity = catalogue_single_star(i_star)
+            i_label = np.where(labels == i_star)
+            star_pixels_xy = self.state.pixels_in_clusters[i_label]
+            centroid, intensity = _compute_star_metrics(mono_array=self.state.mono_array, star_pixels_xy=star_pixels_xy, detection_threshold=self.inputs.threshold)
             centroid_list[i_star, :] = centroid
             intensity_list[i_star] = intensity
 
@@ -133,36 +39,11 @@ class Starfield:
         intensity_list = intensity_list[~np.isnan(intensity_list)]
 
         # update the number of clusters to the number of actual positively identified stars
-        self.state.n_clusters = len(intensity_list)
         self.state.centroid_list = centroid_list
         self.state.magnitude_list = intensity_list # currently bincount is used as it is more robust than the intensity value calculated above
 
-        # debugging information
-        if self.inputs.verbosity > 1:
-            print("Positions of stars:")
-            print(self.state.centroid_list)
-            print("Magnitude of stars:")
-            print(self.state.magnitude_list)
-
         # plot identified stars
         if self.inputs.verbosity > 0:
-
-            # create figure and load mono image
-            plt.figure(figsize=(16, 12))
-            plt.imshow(self.state.mono_array, cmap='gray')
-
-            # plot a red circle around identified stars
-            for i in range(self.state.n_clusters):
-                x, y = self.state.centroid_list[i]
-                marker_r = math.sqrt(self.state.magnitude_list[i]/math.pi)
-                plt.scatter(x, y, facecolors='none', edgecolors='red', s=(marker_r+50))
-
-            # plot identified stars 
-            plt.title(f"{self.inputs.frame_name}: largest {self.state.n_clusters} stars detected inside search area")
-            plt.xlabel("x")
-            plt.ylabel("y")
-            plt.gca().invert_yaxis()
-            plt.grid(False)
-            plt.show()
+            _plot_detected_stars(mono_array=self.state.mono_array, centroid_list=centroid_list, magnitude_list=intensity_list)
 
         return self

@@ -4,10 +4,9 @@ from sklearn.cluster import MiniBatchKMeans
 from sklearn.metrics import silhouette_score
 from sklearn.utils import resample
 
-
 def identify_pixels_in_blobs(search_array, search_distance, minimum_pixels_for_blob):
 
-    # Create empty array to store pixels identified as being in clusters
+    # Create an empty array to store pixels identified as being in clusters
     blob_mask = np.zeros(search_array.shape, dtype=np.uint8)
     pixels_in_blobs = []
 
@@ -165,3 +164,20 @@ def create_blob_bounding_box(coords, perimeter_expansion):
     y_min = int(min(coords[:, 1]) - perimeter_expansion)
 
     return x_max, x_min, y_max, y_min
+
+def calculate_blob_centroid_and_intensity(blob_mask):
+    """Calculates intensity sum and intensity-weighted centroid coordinates for a 2D array."""
+
+    intensity = int(np.sum(blob_mask))
+
+    if intensity == 0:
+        return [np.nan, np.nan], np.nan
+
+    try:
+        y_indices, x_indices = np.indices(blob_mask.shape)
+        x_centroid = np.sum(x_indices * blob_mask) / intensity
+        y_centroid = np.sum(y_indices * blob_mask) / intensity
+        return [float(x_centroid), float(y_centroid)], intensity
+
+    except (ValueError, ZeroDivisionError):
+        return [np.nan, np.nan], np.nan

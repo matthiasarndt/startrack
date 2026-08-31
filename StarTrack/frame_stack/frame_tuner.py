@@ -75,7 +75,7 @@ class FrameTuner:
         if self.frame.inputs.verbosity > 0: print(f"Assessing threshold: {x}")
         FrameLoader(self).pre_process()
         # StarFilter(self).local_density()
-        Starfield(self).count_stars()
+        Starfield(self).count_detected_stars()
         # Assume high residual
         z = 1000
 
@@ -126,10 +126,10 @@ class FrameTuner:
 
         self.frame.inputs = replace(self.frame.inputs, star_detect_pixels=x_evaluate)
 
-        Starfield(self.frame).count_stars()
+        Starfield(self.frame).count_detected_stars()
 
         if self.frame.n_clusters > 0:
-            Starfield(self.frame).count_stars()
+            Starfield(self.frame).count_detected_stars()
             residual = n_desired_clusters - self.frame.n_clusters
         else:
             residual = 100

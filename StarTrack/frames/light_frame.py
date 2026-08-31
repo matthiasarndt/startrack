@@ -68,8 +68,8 @@ class LightFrame:
         """
 
         FrameLoader(self).pre_process()
-        Starfield(self).count_stars()
-        Starfield(self).register_stars()
+        Starfield(self).count_detected_stars()
+        Starfield(self).characterise_detected_stars()
 
         self.ref_distances, self.ref_angles = compute_vectors_from_largest_star(centroid_list=self.centroid_list, magnitude_list=self.magnitude_list)
 
@@ -77,7 +77,7 @@ class LightFrame:
 
     def register_stars_and_alignment_vectors(self):
 
-        Starfield(self).register_stars()
+        Starfield(self).characterise_detected_stars()
         StarAlignmentVectors(self).compute_vectors_from_largest_star()
 
         return self
