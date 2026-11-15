@@ -4,7 +4,7 @@ class Info:
     @classmethod
     def print_logo(cls):
         if cls.print_info:
-            logo = r'''  
+            logo = r"""  
              
   \
    \
@@ -21,12 +21,11 @@ class Info:
                                       \
                                        \  
 
-Version: 0.3.9
+Version: 0.4.0
 Author: Matthias Arndt 				                        
-            '''
+            """
             print(logo)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     Info.print_logo()
-

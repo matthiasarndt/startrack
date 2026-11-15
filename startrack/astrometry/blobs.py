@@ -1,8 +1,10 @@
 import math
+
 import numpy as np
 from sklearn.cluster import MiniBatchKMeans
 from sklearn.metrics import silhouette_score
 from sklearn.utils import resample
+
 
 def identify_pixels_in_blobs(search_array, search_distance, minimum_pixels_for_blob):
 
@@ -16,7 +18,6 @@ def identify_pixels_in_blobs(search_array, search_distance, minimum_pixels_for_b
 
     # Check every point, and log which pixels exceed the search distance
     for i_pixel in range(bright_pixels_y.shape[0]):
-
         # Define the bounds to be searched
         ref_y, ref_x = bright_pixels_y[i_pixel], bright_pixels_x[i_pixel]
         lower_x = ref_x - search_distance
@@ -28,7 +29,9 @@ def identify_pixels_in_blobs(search_array, search_distance, minimum_pixels_for_b
         mask_x = (bright_pixels_x > lower_x) & (bright_pixels_x < upper_x)
         mask_y = (bright_pixels_y > lower_y) & (bright_pixels_y < upper_y)
         mask_yx = mask_x & mask_y
-        adjacent_pixels = np.vstack((bright_pixels_y[mask_yx], bright_pixels_x[mask_yx]))
+        adjacent_pixels = np.vstack(
+            (bright_pixels_y[mask_yx], bright_pixels_x[mask_yx])
+        )
 
         # Add 1 because adjacent_pixels will always have a minimum length of 1 (as the reference pixel will be in it)
         if adjacent_pixels.shape[1] > (minimum_pixels_for_blob + 1):
@@ -37,7 +40,10 @@ def identify_pixels_in_blobs(search_array, search_distance, minimum_pixels_for_b
 
     return blob_mask, np.array(pixels_in_blobs)
 
-def count_blobs_with_kmeans(pixels_in_blobs, max_n_blobs=100, max_n_pixels=2000, random_state=42):
+
+def count_blobs_with_kmeans(
+    pixels_in_blobs, max_n_blobs=100, max_n_pixels=2000, random_state=42
+):
 
     if len(pixels_in_blobs) == 0:
         return 0, [], np.array([])
@@ -68,6 +74,7 @@ def count_blobs_with_kmeans(pixels_in_blobs, max_n_blobs=100, max_n_pixels=2000,
 
     return n_blobs, blob_size_list, silhouette_score_list
 
+
 def count_blobs_with_flood_fill(search_array):
 
     search_array = search_array.copy()
@@ -77,11 +84,17 @@ def count_blobs_with_flood_fill(search_array):
 
     for x_pixel in range(height):
         for y_pixel in range(width):
-            if search_array[x_pixel, y_pixel] == 255 and not visited_array[x_pixel, y_pixel]:
-                visited_array = _flood_fill(search_array, visited_array, x_pixel, y_pixel, height, width)
+            if (
+                search_array[x_pixel, y_pixel] == 255
+                and not visited_array[x_pixel, y_pixel]
+            ):
+                visited_array = _flood_fill(
+                    search_array, visited_array, x_pixel, y_pixel, height, width
+                )
                 n_blobs += 1
 
     return n_blobs
+
 
 def _flood_fill(search_array, visited_array, x_start, y_start, height, width):
     """Private helper method for flood fill blob detection."""
@@ -110,23 +123,26 @@ def _flood_fill(search_array, visited_array, x_start, y_start, height, width):
 
     return visited_array
 
+
 def assess_blob_symmetry(search_array):
 
     symmetry_score = 1
 
     return symmetry_score
 
-def isolate_largest_blob(input_array, detection_rad_guess):
 
-    # r_guess: the initial guess for star detection radius
+def isolate_largest_blob_in_cluster_of_blobs(
+    input_array, detection_rad_guess, iteration_multiplier=1.05
+):
+
+    # detection_rad_guess: the initial guess for star detection radius
     # math.pi*r_iteration**2: min_star_num is updated, with the assumption that ALL pixels equivalent to the area of the MUST be filled!
 
-    # define the properties of the solver:
+    # Define the initial properties of the solver:
     r_iteration = detection_rad_guess
-    iteration_multiplier = 1.05  # the fidelity of each iteration
     iterate = True
 
-    # perform the first calculation
+    # Perform the first calculation
     filtered_space, _ = identify_pixels_in_blobs(
         search_array=input_array,
         search_distance=r_iteration,
@@ -134,19 +150,17 @@ def isolate_largest_blob(input_array, detection_rad_guess):
     )
     n_spots_iteration = count_blobs_with_flood_fill(filtered_space)
 
-    # continue to calculate values until the residual drops to 0
+    # Continue to calculate values until the residual drops to 0
     while iterate:
-        # two exit conditions:
+        # Two exit conditions:
         # 1) if n_spots_iteration is reduced to 0, it means that both stars were likely very similar in size, implying a large number of small stars
         #    was falsely identified as a single large stars
         # 2) if n_spots is reduced to 1, it means that a single large star has been successfully identified!
         if n_spots_iteration <= 1:
             iterate = False
 
-        # increase the value of the star detection radius:
         r_iteration = r_iteration * iteration_multiplier
 
-        # update values
         filtered_space, _ = identify_pixels_in_blobs(
             search_array=input_array,
             search_distance=r_iteration,
@@ -156,17 +170,19 @@ def isolate_largest_blob(input_array, detection_rad_guess):
 
     return filtered_space
 
+
 def create_blob_bounding_box(coords, perimeter_expansion):
 
-    x_max = int(max(coords[:, 0]) + perimeter_expansion)
-    x_min = int(min(coords[:, 0]) - perimeter_expansion)
-    y_max = int(max(coords[:, 1]) + perimeter_expansion)
-    y_min = int(min(coords[:, 1]) - perimeter_expansion)
+    x_max = int(coords[:, 0].max() + perimeter_expansion)
+    x_min = int(coords[:, 0].min() - perimeter_expansion)
+    y_max = int(coords[:, 1].max() + perimeter_expansion)
+    y_min = int(coords[:, 1].min() - perimeter_expansion)
 
     return x_max, x_min, y_max, y_min
 
-def calculate_blob_centroid_and_intensity(blob_mask):
-    """Calculates intensity sum and intensity-weighted centroid coordinates for a 2D array."""
+
+def compute_blob_centroid_and_intensity(blob_mask):
+    """Computes intensity sum and intensity-weighted centroid coordinates for a 2D array."""
 
     intensity = int(np.sum(blob_mask))
 

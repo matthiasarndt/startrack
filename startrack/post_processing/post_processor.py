@@ -1,16 +1,17 @@
+from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
 import pyvista as pv
-from dataclasses import dataclass
-from pathlib import Path
-from PIL import Image
 from matplotlib import pyplot as plt
+from PIL import Image
 from sklearn.cluster._hdbscan import hdbscan
 from sklearn.preprocessing import StandardScaler
 from tifffile import tifffile
 
 # TODO: Boost vibrance of images, using the background mask to do so
+
 
 class PostProcessor:
     """
@@ -65,7 +66,9 @@ class PostProcessor:
 
         # gren_weight must be in an appropriate range!
         if not (0.0 <= green_weight <= 1.0):
-            error_msg = f"Invalid green_weight: {green_weight}. Must be between 0.0 and 1.0."
+            error_msg = (
+                f"Invalid green_weight: {green_weight}. Must be between 0.0 and 1.0."
+            )
             raise ValueError(error_msg)
 
         print("Aligning CDF of RGB channels...")
@@ -85,13 +88,16 @@ class PostProcessor:
         channel_indices.pop(idx_brightest_mean)
 
         for idx_channel in channel_indices:
-
             # Calculate the fully matched channel
-            matched = self._match_channels(rgb_img[:, :, idx_channel], reference_channel)
+            matched = self._match_channels(
+                rgb_img[:, :, idx_channel], reference_channel
+            )
 
             # Apply the weight only if the current channel is g (index 1)
             if idx_channel == 1:
-                rgb_img[:, :, 1] = (matched * green_weight) + (rgb_img[:, :, 1] * (1 - green_weight))
+                rgb_img[:, :, 1] = (matched * green_weight) + (
+                    rgb_img[:, :, 1] * (1 - green_weight)
+                )
             else:
                 rgb_img[:, :, idx_channel] = matched
 
@@ -101,8 +107,10 @@ class PostProcessor:
             print("Displaying histogram for matched channels")
             self._generate_histogram()
 
-        channel_str = ['red', 'green', 'blue']
-        print(f"... CDF alignment complete. All channels now share the {channel_str[idx_brightest_mean]} distribution")
+        channel_str = ["red", "green", "blue"]
+        print(
+            f"... CDF alignment complete. All channels now share the {channel_str[idx_brightest_mean]} distribution"
+        )
 
         return self
 
@@ -127,12 +135,14 @@ class PostProcessor:
         print("Neutralising background colour...")
 
         # Note that background mask is a 3D array
-        rgb_background = (self.rgb_processing * self.background_mask)
+        rgb_background = self.rgb_processing * self.background_mask
 
         # Must be 64 bit to maintain precision when computing large sums, like mean average
         rgb_background.astype(np.float64)
 
-        rgb_means = np.nanmean(np.where(rgb_background > 0, rgb_background, np.nan), axis=(0, 1))
+        rgb_means = np.nanmean(
+            np.where(rgb_background > 0, rgb_background, np.nan), axis=(0, 1)
+        )
         index_brightest_mean = np.argmax(rgb_means)
         k_colour_correct = (255 - rgb_means[index_brightest_mean]) / (255 - rgb_means)
 
@@ -160,8 +170,8 @@ class PostProcessor:
 
         print("Generating RGB Histogram Diagnostic...")
 
-        channel_labels = ['red', 'green', 'blue']
-        line_colours = ['r','g','b']
+        channel_labels = ["red", "green", "blue"]
+        line_colours = ["r", "g", "b"]
 
         plt.figure(figsize=(10, 6))
         plt.title("Channel Histogram")
@@ -169,20 +179,32 @@ class PostProcessor:
         plt.ylabel("Frequency [log]")
 
         for i in range(len(channel_labels)):
-
             # Calculate histogram & plot on semi-log axes
-            hist, bins = np.histogram(self.rgb_processing[:, :, i].ravel(), bins=256, range=(0, 256))
-            plt.semilogy(bins[:-1], hist, color=line_colours[i],
-                         alpha=0.8,
-                         label=f'{channel_labels[i].capitalize()} Hist'
-                         )
+            hist, bins = np.histogram(
+                self.rgb_processing[:, :, i].ravel(), bins=256, range=(0, 256)
+            )
+            plt.semilogy(
+                bins[:-1],
+                hist,
+                color=line_colours[i],
+                alpha=0.8,
+                label=f"{channel_labels[i].capitalize()} Hist",
+            )
 
             # Calculate cumulative distribution function & normalise by peak of histogram for visualisation purposes
             cumulative_dist = hist.cumsum()
-            cumulative_dist_normalised = cumulative_dist * (hist.max() / cumulative_dist.max())
-            plt.plot(bins[:-1], cumulative_dist_normalised, color=line_colours[i], linestyle='--', alpha=0.3)
+            cumulative_dist_normalised = cumulative_dist * (
+                hist.max() / cumulative_dist.max()
+            )
+            plt.plot(
+                bins[:-1],
+                cumulative_dist_normalised,
+                color=line_colours[i],
+                linestyle="--",
+                alpha=0.3,
+            )
 
-        plt.legend(loc='upper right')
+        plt.legend(loc="upper right")
         plt.grid(True, which="both", ls="-", alpha=0.2)
         plt.xlim([0, 256])
 
@@ -215,21 +237,34 @@ class PostProcessor:
         """
 
         # Calculate the CDF of the reference channel
-        unique_input_pixel_intensities, input_counts = np.unique(input_channel.ravel(), return_counts=True)
-        unique_target_pixel_intensities, target_counts = np.unique(target_channel.ravel(), return_counts=True)
+        unique_input_pixel_intensities, input_counts = np.unique(
+            input_channel.ravel(), return_counts=True
+        )
+        unique_target_pixel_intensities, target_counts = np.unique(
+            target_channel.ravel(), return_counts=True
+        )
 
         # Normalise the CDFs
-        input_cdf_normalised = np.cumsum(input_counts).astype(np.float64) / input_channel.size
-        target_cdf_normalised = np.cumsum(target_counts).astype(np.float64) / target_channel.size
+        input_cdf_normalised = (
+            np.cumsum(input_counts).astype(np.float64) / input_channel.size
+        )
+        target_cdf_normalised = (
+            np.cumsum(target_counts).astype(np.float64) / target_channel.size
+        )
 
         # Create a look-up table to map the input distribution to the target distribution
-        input_to_target_map_lut = np.interp(input_cdf_normalised,
-                                            target_cdf_normalised, unique_target_pixel_intensities)
+        input_to_target_map_lut = np.interp(
+            input_cdf_normalised, target_cdf_normalised, unique_target_pixel_intensities
+        )
 
         # Map the input channel to the mapping look up table
         # The query of points is input_channel.ravel() (flattened to a 1D array)
         # The reference values are the pixels in unique_input_pixel_intensities, which are mapped to the target outputs via the input_to_target_map_lut
-        matched_channel = np.interp(input_channel.ravel(), unique_input_pixel_intensities, input_to_target_map_lut).reshape(input_channel.shape)
+        matched_channel = np.interp(
+            input_channel.ravel(),
+            unique_input_pixel_intensities,
+            input_to_target_map_lut,
+        ).reshape(input_channel.shape)
 
         return matched_channel
 
@@ -266,7 +301,7 @@ class PostProcessor:
 
         x_norm = (x_grid - x_centre) / x_centre
         y_norm = (y_grid - y_centre) / y_centre
-        r2_grid = x_norm ** 2 + y_norm ** 2
+        r2_grid = x_norm**2 + y_norm**2
 
         # The background mask is in 3d, so it needs to be flattened to 2d. A check is added for robustness
         if self.background_mask.ndim == 3:
@@ -281,7 +316,7 @@ class PostProcessor:
         radial_powers = range(1, (degree // 2) + 1)
         features = [np.ones_like(x_norm), x_norm, y_norm]
         for p in radial_powers:
-            features.append(r2_grid ** p)
+            features.append(r2_grid**p)
 
         # The design matrix is fed into the least squares solver
         design_matrix = np.stack(features, axis=-1).reshape(-1, len(features))
@@ -289,7 +324,6 @@ class PostProcessor:
 
         # Fit and apply curvature corrections for each channel
         for i in range(n_channels):
-
             single_channel_1d = rgb[:, :, i].reshape(-1)
             single_channel_1d_masked = single_channel_1d[mask_1d]
 
@@ -297,7 +331,9 @@ class PostProcessor:
             # These fitting coefficients match the form of the equation z = a + b*r^2 + c*r^4 ...
             # They have the following relationship:
             # design_matrix_masked * fitting_coefficients = single_channel_1d_masked
-            fitting_coefficients, *_ = np.linalg.lstsq(design_matrix_masked, single_channel_1d_masked, rcond=None)
+            fitting_coefficients, *_ = np.linalg.lstsq(
+                design_matrix_masked, single_channel_1d_masked, rcond=None
+            )
 
             # Calculate the background model for the entire image by performing a dot product (@)
             curvature_correction_1d = design_matrix @ fitting_coefficients
@@ -315,7 +351,9 @@ class PostProcessor:
             curvature_offset = curvature_correction - mean_curvature
 
             # Subtract the fitted curvature from the original channel
-            rgb_curvature_corrected[:, :, i] = rgb[:, :, i] - (strength * curvature_offset)
+            rgb_curvature_corrected[:, :, i] = rgb[:, :, i] - (
+                strength * curvature_offset
+            )
 
         # Clip data, store as 64 bit, save in Self
         rgb_curvature_corrected = np.clip(rgb_curvature_corrected, 0, 255)
@@ -333,11 +371,11 @@ class PostProcessor:
 
         return self
 
-    def boost_dynamic_range(self, gamma: float=4):
+    def boost_dynamic_range(self, gamma: float = 4):
 
         # TODO: Make this function more comprehensive, by adding Uses Arcsinh-like scaling and local contrast enhancement (future release)
 
-        self.rgb_processing = self._adjust_gamma(self.rgb_processing,gamma=gamma)
+        self.rgb_processing = self._adjust_gamma(self.rgb_processing, gamma=gamma)
 
         # Store results
         if self.inputs.verbosity > 0:
@@ -350,16 +388,20 @@ class PostProcessor:
     def save_image_as_tiff(self):
         """Saves processed RGB data to TIFF. Data is converted from float32, used for processing, to 16bit uint8, for TIFF format"""
 
-        save_data = np.round(np.clip(self.rgb_processing.astype(np.float32), 0, 255) * 257).astype(np.uint16)
+        save_data = np.round(
+            np.clip(self.rgb_processing.astype(np.float32), 0, 255) * 257
+        ).astype(np.uint16)
         save_path = self.inputs.data_directory / "outputs" / "processed_rgb.tiff"
-        tifffile.imwrite(save_path,save_data)
+        tifffile.imwrite(save_path, save_data)
 
         return self
 
     def _load_from_tiff(self):
         """Loads the stacked TIFF as a float64 NumPy array"""
 
-        target_file_path = self.inputs.data_directory / "outputs" / "processing_stacked_frame_rgb.tiff"
+        target_file_path = (
+            self.inputs.data_directory / "outputs" / "processing_stacked_frame_rgb.tiff"
+        )
         if not target_file_path.exists():
             raise FileNotFoundError(f"Stacked image not found: {target_file_path}")
         print(f"Loading stacked image: {target_file_path}")
@@ -385,23 +427,29 @@ class PostProcessor:
         # TODO: Add the ability to tweak the background segmentation settings (future release)
         downsample_factor = 20
         gamma = 6
-        cluster_sensitivity = 5E-4
+        cluster_sensitivity = 5e-4
 
         print("Extracting background with segmentation...")
 
         # Image is downsampled to reduce computational effort
-        rgb = self._downsample_with_binning(image=self.rgb_processing, downsample_factor=downsample_factor)
+        rgb = self._downsample_with_binning(
+            image=self.rgb_processing, downsample_factor=downsample_factor
+        )
         rgb = self._adjust_gamma(image=rgb, gamma=gamma)
         h, w, c = rgb.shape
         rgb_pixels = rgb.reshape(-1, c)
 
-        y_coords, x_coords = np.indices((h,w))
+        y_coords, x_coords = np.indices((h, w))
         xy_coords_grid = np.stack(arrays=(x_coords, y_coords), axis=-1)
-        xy_coords_1d_array = xy_coords_grid.reshape(-1,2)
+        xy_coords_1d_array = xy_coords_grid.reshape(-1, 2)
 
         # Normalise co-ordinates and multiply by 255 to be the same order of magnitude as RGB data
-        xy_coords_1d_array[:,0] = (xy_coords_1d_array[:,0]/xy_coords_1d_array[:,0].max())*255
-        xy_coords_1d_array[:,1] = (xy_coords_1d_array[:,1]/xy_coords_1d_array[:,1].max())*255
+        xy_coords_1d_array[:, 0] = (
+            xy_coords_1d_array[:, 0] / xy_coords_1d_array[:, 0].max()
+        ) * 255
+        xy_coords_1d_array[:, 1] = (
+            xy_coords_1d_array[:, 1] / xy_coords_1d_array[:, 1].max()
+        ) * 255
 
         # Combine into a single array with 5 columns: R,G,B,X,Y
         pixel_features_5d = np.column_stack((rgb_pixels, xy_coords_1d_array))
@@ -411,11 +459,13 @@ class PostProcessor:
         # Scale features & run HDBSCAN
         X = StandardScaler().fit_transform(pixel_features_5d)
         cluster_threshold = round(len(xy_coords_1d_array) * cluster_sensitivity)
-        clusters = hdbscan.HDBSCAN(min_cluster_size=cluster_threshold, min_samples=cluster_threshold)
+        clusters = hdbscan.HDBSCAN(
+            min_cluster_size=cluster_threshold, min_samples=cluster_threshold
+        )
         labels_1d = clusters.fit_predict(X)
-        labels_xy = np.array(labels_1d).reshape(h,w)
+        labels_xy = np.array(labels_1d).reshape(h, w)
 
-        print(f"... image segmented into {len(np.unique(labels_1d))-1} clusters")
+        print(f"... image segmented into {len(np.unique(labels_1d)) - 1} clusters")
 
         if self.inputs.verbosity > 1:
             plt.figure(figsize=(16, 12))
@@ -433,7 +483,7 @@ class PostProcessor:
         # Find the index of the maximum count and update the background mask assuming it is the most common pixel
         index = np.argmax(counts)
         background_label = values[index]
-        background_mask_single_channel = (labels_xy_rescale == background_label)
+        background_mask_single_channel = labels_xy_rescale == background_label
         self.background_mask = np.stack([background_mask_single_channel] * 3, axis=-1)
 
         print("... background extraction complete!")
@@ -452,11 +502,15 @@ class PostProcessor:
 
         return self
 
-    def _revert_image_scale(self,image: np.ndarray) -> np.ndarray:
+    def _revert_image_scale(self, image: np.ndarray) -> np.ndarray:
         """Rescales image to rgb_raw dimensions using nearest-neighbor interpolation"""
 
         target_h, target_w, _ = self.rgb_raw.shape
-        resized_image = cv2.resize(image.astype(np.uint16), (target_w, target_h), interpolation=cv2.INTER_NEAREST)
+        resized_image = cv2.resize(
+            image.astype(np.uint16),
+            (target_w, target_h),
+            interpolation=cv2.INTER_NEAREST,
+        )
 
         return resized_image
 
@@ -468,12 +522,14 @@ class PostProcessor:
         Returns: np.ndarray (float32).
         """
 
-        image_gamma_corrected = image.max() * (image/image.max())**gamma
+        image_gamma_corrected = image.max() * (image / image.max()) ** gamma
 
         return image_gamma_corrected
 
     @staticmethod
-    def _downsample_with_binning(image: np.ndarray, downsample_factor: int) -> np.ndarray:
+    def _downsample_with_binning(
+        image: np.ndarray, downsample_factor: int
+    ) -> np.ndarray:
         """
         Downsamples a 3D image array via block averaging. Divides the image into (n x n) blocks and replaces each with its mean value.
         Args:
@@ -487,10 +543,14 @@ class PostProcessor:
         """
 
         if not isinstance(downsample_factor, int):
-            raise TypeError(f"Downsample factor must be an integer, got {type(downsample_factor).__name__}")
+            raise TypeError(
+                f"Downsample factor must be an integer, got {type(downsample_factor).__name__}"
+            )
 
         if downsample_factor < 1:
-            raise ValueError(f"Downsample factor must be at least 1: {downsample_factor}")
+            raise ValueError(
+                f"Downsample factor must be at least 1: {downsample_factor}"
+            )
 
         # If factor is 1, no processing is required.
         if downsample_factor == 1:
@@ -498,7 +558,9 @@ class PostProcessor:
 
         # Crop image to be a multiple of the downsample factor in height/width dimensions.
         h, w, c = image.shape
-        image_cropped = image[:h - (h % downsample_factor), :w - (w % downsample_factor), :c]
+        image_cropped = image[
+            : h - (h % downsample_factor), : w - (w % downsample_factor), :c
+        ]
 
         # Get dimensions of the cropped image.
         h_crop, w_crop, c = image_cropped.shape
@@ -506,24 +568,27 @@ class PostProcessor:
         # Reshape the image to move the pixels to be averaged into separate dimensions.
         # Then average across those dimensions to produce the downsampled image.
         image_reshaped = image_cropped.reshape(
-            h_crop // downsample_factor, downsample_factor,
-            w_crop // downsample_factor, downsample_factor,
-            c
+            h_crop // downsample_factor,
+            downsample_factor,
+            w_crop // downsample_factor,
+            downsample_factor,
+            c,
         )
 
         image_downsampled = image_reshaped.mean(axis=(1, 3), dtype=np.float32)
 
         return image_downsampled
 
+
 if __name__ == "__main__":
-    test_image = PostProcessor(data_directory=Path(r"D:\_Local\OneDrive\Astronomy\StarTrack\dev\raw_data_horsehead"), verbosity=0)
+    test_image = PostProcessor(
+        data_directory=Path(
+            r"D:\_Local\OneDrive\Astronomy\StarTrack\dev\raw_data_horsehead"
+        ),
+        verbosity=0,
+    )
     test_image.remove_vignette()
     test_image.align_channel_histogram()
     test_image.neutralise_background_colour()
     test_image.boost_dynamic_range(gamma=7)
     test_image.save_image_as_tiff()
-
-
-
-
-
