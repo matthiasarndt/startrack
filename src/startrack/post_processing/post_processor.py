@@ -144,7 +144,15 @@ class PostProcessor:
             np.where(rgb_background > 0, rgb_background, np.nan), axis=(0, 1)
         )
         index_brightest_mean = np.argmax(rgb_means)
-        k_colour_correct = (255 - rgb_means[index_brightest_mean]) / (255 - rgb_means)
+        numerator = 255 - rgb_means[index_brightest_mean]
+        denominator = 255 - rgb_means
+        k_colour_correct = np.ones_like(rgb_means)
+        np.divide(
+            numerator,
+            denominator,
+            out=k_colour_correct,
+            where=denominator != 0,
+        )
 
         self.rgb_processing = 255.0 - k_colour_correct * (255.0 - self.rgb_processing)
         self.rgb_processing = np.clip(self.rgb_processing, 0, 255).astype(np.float64)
@@ -458,7 +466,9 @@ class PostProcessor:
 
         # Scale features & run HDBSCAN
         X = StandardScaler().fit_transform(pixel_features_5d)
-        cluster_threshold = round(len(xy_coords_1d_array) * cluster_sensitivity)
+        cluster_threshold = max(
+            1, round(len(xy_coords_1d_array) * cluster_sensitivity)
+        )
         clusters = hdbscan.HDBSCAN(
             min_cluster_size=cluster_threshold, min_samples=cluster_threshold
         )
@@ -473,7 +483,7 @@ class PostProcessor:
             plt.show()
 
         # Labels are reverted to the image scale so that the mask can be applied to the original image
-        labels_xy_rescale = self._revert_image_scale(labels_1d)
+        labels_xy_rescale = self._revert_image_scale(labels_xy)
 
         # TODO: Make the backgound identification process more robust, for example using the histogram in conjunction with the edge process (future release)
 
@@ -522,7 +532,11 @@ class PostProcessor:
         Returns: np.ndarray (float32).
         """
 
-        image_gamma_corrected = image.max() * (image / image.max()) ** gamma
+        max_value = image.max()
+        if max_value == 0:
+            return np.zeros_like(image, dtype=np.float64)
+
+        image_gamma_corrected = max_value * (image / max_value) ** gamma
 
         return image_gamma_corrected
 

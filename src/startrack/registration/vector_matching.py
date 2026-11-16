@@ -68,7 +68,9 @@ def _match_target_vector_to_ref_vector(ref_geometry: dict, target_geometry: dict
     # Co-ordinates of non-reference stars flagged by the indices above are extracted:
     # The indices in the main array of star centroids is found here, based on the exact star co-ordinates provided above
     non_ref_stars = target_geometry['non_ref_stars'][idx_identified_alignment_star_angle, :]
-    idx_identified_alignment_star_centroid = np.where(target_centroids == non_ref_stars)[0][0]
+    idx_identified_alignment_star_centroid = np.where(
+        np.all(target_centroids == non_ref_stars, axis=1)
+    )[0][0]
 
     # Extract the exact co-ordinate and angle of this alignment star
     coord = target_centroids[idx_identified_alignment_star_centroid]

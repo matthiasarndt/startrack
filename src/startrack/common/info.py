@@ -21,7 +21,7 @@ class Info:
                                       \
                                        \  
 
-Version: 0.4.0
+Version: 0.4.1
 Author: Matthias Arndt 				                        
             """
             print(logo)

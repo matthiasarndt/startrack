@@ -18,7 +18,7 @@ if __name__ == "__main__":
     freeze_support()
     Info.print_logo()
     run_directory = Path(__file__).resolve().parent
-    data_directory = run_directory.parent.parent / "data" / "raw_data_horsehead"
+    data_directory = run_directory.parent / "data" / "raw_data_horsehead"
     working_directory = Path("C:/") / "StarTrack"
     output_directory = working_directory / "outputs"
 

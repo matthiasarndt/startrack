@@ -73,6 +73,12 @@ def _compute_star_centroid_and_intensity(
     max_x, min_x, max_y, min_y = create_blob_bounding_box(
         coords=star_pixels_xy, perimeter_expansion=2
     )
+    # Keep expanded bounds inside the image; negative slice indices wrap from the end.
+    height, width = mono_array.shape
+    max_x = min(max_x, width)
+    min_x = max(min_x, 0)
+    max_y = min(max_y, height)
+    min_y = max(min_y, 0)
     bounded_star = mono_array[min_y:max_y, min_x:max_x]
 
     # Pre-process the star to remove high frequency noise, then find the number of connected features

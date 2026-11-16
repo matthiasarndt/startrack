@@ -18,7 +18,7 @@ class IntegrationMethod:
             return np.median(data, axis=0).astype(np.float64)
         elif self.name == "sigma_gamma_clipping":
             return self._sigma_gamma_clip(data)
-        elif self.name == "weighted_mean_average":
+        elif self.name in ("weighted_mean", "weighted_mean_average"):
             return self._weighted_average(data)
         else:
             raise ValueError(f"Method '{self.name}' is not supported.")
