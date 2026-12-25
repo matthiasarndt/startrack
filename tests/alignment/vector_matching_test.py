@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from startrack.registration.vector_matching import (
+from startrack.alignment.vector_matching import (
     _match_target_vector_to_ref_vector,
     assess_if_vectors_match,
 )

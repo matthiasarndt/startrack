@@ -3,12 +3,8 @@ from pathlib import Path
 
 from matplotlib import pyplot as plt
 
-from startrack.frames.light_frame import LightFrame
-from startrack.registration.alignment import (
-    align_target_frame_to_reference,
-    compute_ref_alignment_vectors,
-    compute_target_alignment_vectors,
-)
+from startrack.frame.reference_frame import ReferenceFrame
+from startrack.frame.target_frame import TargetFrame
 
 
 if __name__ == "__main__":
@@ -26,7 +22,7 @@ if __name__ == "__main__":
     snapshot_before = tracemalloc.take_snapshot()
 
     # 3. Register reference frame
-    ref_frame = LightFrame(
+    ref_frame = ReferenceFrame(
         frame_directory=data_directory,
         frame_name="L_0786_ISO800_90s__NA.NEF",
         n_alignment_stars=alignment_stars,
@@ -37,13 +33,10 @@ if __name__ == "__main__":
     ).generate()
 
     # 4. Calculate alignment vectors for reference frame
-    ref_frame.compute_geometry_from_largest_star()
-    ref_frame.assign_alignment_vectors(
-        compute_ref_alignment_vectors(ref_frame)
-    )
+    ref_frame.compute_alignment_vectors()
 
     # 5. Register target frame
-    target_frame = LightFrame(
+    target_frame = TargetFrame(
         frame_directory=data_directory,
         frame_name="L_0787_ISO800_90s__NA.NEF",
         n_alignment_stars=alignment_stars * 6,
@@ -53,19 +46,14 @@ if __name__ == "__main__":
         blur_radius=blur_radius,
     ).generate()
 
-    # 6. Calculate alignment vectors for reference frame
-    target_vectors, _ = compute_target_alignment_vectors(
-        ref_frame=ref_frame,
-        target_frame=target_frame,
-    )
-    target_frame.assign_alignment_vectors(target_vectors)
+    # 6. Calculate alignment vectors for target frame
+    target_frame.compute_alignment_vectors(ref_frame)
 
     # 7. Load target frame from disk and align
     target_data = target_frame.load_data(colour="mono", bit_depth=8)
-    target_frame_aligned = align_target_frame_to_reference(
+    target_frame_aligned = target_frame.align(
         target_data=target_data,
-        target_align_coords=target_frame.alignment_vectors["coords"],
-        ref_align_coords=ref_frame.alignment_vectors["coords"],
+        ref_alignment_vectors=ref_frame.alignment_vectors,
     )
 
     # 8. Show aligned target frame

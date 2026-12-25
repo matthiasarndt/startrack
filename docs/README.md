@@ -4,6 +4,8 @@ StarTrack processes astronomical light frames by detecting stars, registering
 frames to a reference, integrating aligned frames, and optionally post-processing
 the resulting images.
 
+See [Architecture](ARCHITECTURE.md) for the processing flow and package dependencies.
+
 The Python package is located in `src/startrack`. When running from a checkout,
 make sure `src` is on Python's import path (for example, configure `PYTHONPATH`
 to include the repository's `src` directory).
@@ -35,27 +37,25 @@ if metadata.ref_min_pixels is None:
 values remain `None`. `save()` creates the working directory if needed and
 writes the two threshold values.
 
-## LightFrame
+## Frame
 
-`LightFrame` loads and analyses one light frame. Call `generate()` to create its
+`Frame` loads and analyses one light frame. Call `generate()` to create its
 star catalogue and frame shape. If `min_pixels` is omitted, the frame tunes that
 threshold; provide it to use a known value instead.
 
 ```python
 from pathlib import Path
 
-from startrack.frames.light_frame import LightFrame
+from startrack.frame.frame import Frame
 
-frame = LightFrame(
+frame = Frame(
     frame_directory=Path(r"C:\StarTrack\images"),
     frame_name="light_0001.nef",
     n_alignment_stars=5,
-    min_pixels=750,          # Optional; omitted to tune automatically
+    min_pixels=750,  # Optional; omitted to tune automatically
     binary_threshold=240,
     blur_radius=0,
 ).generate()
-
-frame.compute_geometry_from_largest_star()
 ```
 
 Required constructor arguments:
@@ -72,11 +72,9 @@ Other `FrameConfig` options include `search_radius` (default `20`),
 `min_pixels`.
 
 After generation, the frame exposes `min_pixels`, `n_stars`,
-`pixels_in_stars`, `centroid_list`, `magnitude_list`, and `shape`. Geometry can
-be calculated relative to the brightest star with
-`compute_geometry_from_largest_star()` or a chosen catalogue index with
-`compute_geometry_from_index_star(index)`. The largest-star method raises
-`ValueError` if the catalogue is empty.
+`pixels_in_stars`, `centroid_list`, `magnitude_list`, and `shape`.
+`compute_geometry(index)` returns geometry relative to the star at the given
+catalogue index; it does not store the result.
 
 `load_data(colour, bit_depth)` loads frame pixels in channels-first order:
 
@@ -87,7 +85,58 @@ be calculated relative to the brightest star with
 | `"rgb+mono"` | `(4, height, width)` with mono first |
 
 Loading supports 8-bit and 16-bit image depths. Supported file formats are
-NEF, JPG/JPEG, and PNG.
+NEF, JPG/JPEG, and PNG. `load_data()` returns the pixels without storing them
+on the frame.
+
+## ReferenceFrame and TargetFrame
+
+`ReferenceFrame` and `TargetFrame` extend `Frame` with methods for aligning a
+target image to a reference:
+
+```python
+from pathlib import Path
+
+from startrack.frame.reference_frame import ReferenceFrame
+from startrack.frame.target_frame import TargetFrame
+
+data_directory = Path(r"C:\StarTrack\images")
+
+reference = ReferenceFrame(
+    frame_directory=data_directory,
+    frame_name="light_0001.nef",
+    n_alignment_stars=5,
+    min_pixels=750,
+    binary_threshold=240,
+    blur_radius=0,
+).generate()
+reference.compute_alignment_vectors()
+
+target = TargetFrame(
+    frame_directory=data_directory,
+    frame_name="light_0002.nef",
+    n_alignment_stars=30,
+    min_pixels=235,
+    binary_threshold=240,
+    blur_radius=0,
+).generate()
+target.compute_alignment_vectors(reference)
+
+target_data = target.load_data(colour="mono", bit_depth=16)
+aligned_data = target.align(target_data, reference.alignment_vectors)
+```
+
+The reference method uses the largest detected star as its anchor and raises
+`ValueError` if there are no stars. The target method tries candidate stars in
+descending magnitude order and raises `ValueError` if it finds no match.
+Compute both sets of alignment vectors before calling `align()`, and pass the
+vectors from the same reference used for matching. `align()` returns a
+channels-first array with the target data's shape and dtype; it does not load or
+store pixels.
+Frame attributes are write-once, so generate and compute alignment vectors only
+once per frame.
+
+The underlying array-based warp function is
+`startrack.alignment.warp.warp_frame_with_coords()`.
 
 ## FrameStack
 
@@ -99,7 +148,7 @@ alongside it. Use `initialise_with_arguments()` to create a new stack or
 import numpy as np
 from pathlib import Path
 
-from startrack.frames.stack import FrameStack
+from startrack.frame.stack import FrameStack
 
 stack = FrameStack.initialise_with_arguments(
     working_directory=Path(r"C:\StarTrack\work"),
@@ -178,9 +227,11 @@ engine.register_frames()
 ```
 
 `ref_min_pixels` and `target_min_pixels` must either both be provided or both
-be omitted. The target threshold is used with
-`alignment_stars * alignment_factor` stars. Frames that fail registration are
-reported and skipped; the reference frame is retained in the output stack.
+be omitted. When tuning automatically, both thresholds are determined from the
+reference image; target tuning aims for `alignment_stars * alignment_factor`
+stars. The resulting target threshold is reused for target frames. Frames that
+fail registration are reported and skipped; the reference frame is retained in
+the output stack.
 
 ## IntegrationEngine
 

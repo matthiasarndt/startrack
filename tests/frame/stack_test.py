@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from startrack.frames.stack import FrameStack
+from startrack.frame.stack import FrameStack
 
 
 @pytest.mark.parametrize(

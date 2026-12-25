@@ -5,7 +5,7 @@ from matplotlib import pyplot as plt
 from tifffile import imwrite
 
 from startrack.common.utils import delete_previous_output
-from startrack.frames.stack import FrameStack
+from startrack.frame.stack import FrameStack
 from startrack.integration.config import IntegrationConfig
 from startrack.integration.methods import IntegrationMethod
 

@@ -2,11 +2,8 @@ import gc
 import traceback
 from collections import namedtuple
 
-from startrack import LightFrame
-from startrack.registration.alignment import (
-    align_target_frame_to_reference,
-    compute_target_alignment_vectors,
-)
+from startrack import Frame
+from startrack.frame.target_frame import TargetFrame
 
 # Define named tuples required for parallelisation
 targetFrameRegistrationArgs = namedtuple(
@@ -26,13 +23,13 @@ targetFrameRegistrationArgs = namedtuple(
 )
 
 
-def _frame_tuning_worker(frame: LightFrame):
+def _frame_tuning_worker(frame: Frame):
     return frame.generate()
 
 
 def _target_frame_registration_worker(arg_tuple):
     try:
-        target_frame = LightFrame(
+        target_frame = TargetFrame(
             frame_directory=arg_tuple.data_dir,
             frame_name=arg_tuple.image_name,
             min_pixels=arg_tuple.min_pixels,
@@ -41,17 +38,12 @@ def _target_frame_registration_worker(arg_tuple):
             blur_radius=arg_tuple.blur_radius,
         )
         target_frame.generate()
-        target_vectors, _ = compute_target_alignment_vectors(
-            ref_frame=arg_tuple.ref_frame,
-            target_frame=target_frame,
-        )
+        target_frame.compute_alignment_vectors(arg_tuple.ref_frame)
         target_data = target_frame.load_data(
             colour=arg_tuple.colours, bit_depth=arg_tuple.bit_depth
         )
-        aligned_data = align_target_frame_to_reference(
-            target_data=target_data,
-            target_align_coords=target_vectors["coords"],
-            ref_align_coords=arg_tuple.ref_frame.alignment_vectors["coords"],
+        aligned_data = target_frame.align(
+            target_data, arg_tuple.ref_frame.alignment_vectors
         )
         gc.collect()
         return {

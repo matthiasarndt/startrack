@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from startrack.frames.config import FrameConfig
+from startrack.frame.config import FrameConfig
 
 
 def test_frame_config_preserves_required_and_default_values(tmp_path):

@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from startrack.frames import tuner
-from startrack.frames.config import FrameConfig
-from startrack.frames.tuner import FrameTuner
+from startrack.frame import tuner
+from startrack.frame.config import FrameConfig
+from startrack.frame.tuner import FrameTuner
 
 
 def make_config(tmp_path, **kwargs):

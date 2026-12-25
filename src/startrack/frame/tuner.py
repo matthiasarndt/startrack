@@ -4,8 +4,8 @@ import numpy as np
 from scipy.optimize import bisect as scipy_bisect
 
 from startrack.astrometry.stars import detect_stars
-from startrack.frames.loading import get_binary_frame_from_mono
-from startrack.frames.config import FrameConfig
+from startrack.frame.loading import get_binary_frame_from_mono
+from startrack.frame.config import FrameConfig
 
 # TODO: For now, the threshold tuning has been deleted from the code base. A more robust method will be implemented in the future, but at the moment it is too unreliable
 

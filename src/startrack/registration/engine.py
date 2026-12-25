@@ -2,10 +2,10 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from functools import cached_property
 
 from startrack.common.utils import delete_previous_output, list_data_in_directory
-from startrack.frames.light_frame import LightFrame
+from startrack.frame.reference_frame import ReferenceFrame
+from startrack.frame.target_frame import TargetFrame
 from startrack.registration.config import RegistrationConfig
-from startrack.frames.stack import FrameStack
-from startrack.registration.alignment import compute_ref_alignment_vectors
+from startrack.frame.stack import FrameStack
 from startrack.registration.workers import (
     _target_frame_registration_worker,
     _frame_tuning_worker,
@@ -19,7 +19,7 @@ class RegistrationEngine:
         self.ref_min_pixels: int
         self.target_min_pixels: int
         self.frame_stack: FrameStack
-        self.ref_frame: LightFrame
+        self.ref_frame: ReferenceFrame
 
     @cached_property
     def frame_list(self) -> list:
@@ -43,8 +43,8 @@ class RegistrationEngine:
         # 2. Register light_ref, calculating tuning parameters for both reference and target cases.
         # The reason that both parameters are calculated from the reference frame, is that the user has the option to
         # select the refrence frame, which means it will definitely be good data. There is a small chance that any of
-        # the frames are bad, and therefore the frame will not be able to be registered. This is not a problem down the
-        # line, as these frames area skipped. However, during this initilising frame, registration cannot fail as the
+        # the frame are bad, and therefore the frame will not be able to be registered. This is not a problem down the
+        # line, as these frame area skipped. However, during this initilising frame, registration cannot fail as the
         # tuning parameters are required for downstream calculations.
         self._register_reference_frame()
 
@@ -65,7 +65,7 @@ class RegistrationEngine:
             ),
         )
 
-        # 5. Parallel register target frames, and write to frame stack
+        # 5. Parallel register target frame, and write to frame stack
         self._register_target_frames()
 
         # 6. Delete frame_stack
@@ -89,14 +89,14 @@ class RegistrationEngine:
 
         # 3. Ensure len(frames_list) >= 2
         if len(self.frame_list) < 2:
-            raise ValueError("Minimum of 2 frames required for registration")
+            raise ValueError("Minimum of 2 frame required for registration")
 
     def _register_reference_frame(self):
         ref_min_pixels = self.config.ref_min_pixels
         target_min_pixels = self.config.target_min_pixels
 
         if ref_min_pixels is None and target_min_pixels is None:
-            ref_tuning_frame = LightFrame(
+            ref_tuning_frame = ReferenceFrame(
                 frame_directory=self.config.data_directory,
                 frame_name=self.frame_list[self.i_ref_frame],
                 n_alignment_stars=self.config.alignment_stars,
@@ -104,7 +104,7 @@ class RegistrationEngine:
                 binary_threshold=self.config.binary_threshold,
                 blur_radius=self.config.blur_radius,
             )
-            target_tuning_frame = LightFrame(
+            target_tuning_frame = TargetFrame(
                 frame_directory=self.config.data_directory,
                 frame_name=self.frame_list[self.i_ref_frame],
                 n_alignment_stars=(
@@ -124,7 +124,7 @@ class RegistrationEngine:
             self.ref_min_pixels = self.ref_frame.min_pixels
             self.target_min_pixels = target_tuning_frame.min_pixels
         elif ref_min_pixels is not None and target_min_pixels is not None:
-            self.ref_frame = LightFrame(
+            self.ref_frame = ReferenceFrame(
                 frame_directory=self.config.data_directory,
                 frame_name=self.frame_list[self.i_ref_frame],
                 min_pixels=ref_min_pixels,
@@ -141,10 +141,7 @@ class RegistrationEngine:
                 "ref_min_pixels and target_min_pixels must be provided together"
             )
 
-        self.ref_frame.compute_geometry_from_largest_star()
-        self.ref_frame.assign_alignment_vectors(
-            compute_ref_alignment_vectors(self.ref_frame)
-        )
+        self.ref_frame.compute_alignment_vectors()
 
         return self
 

@@ -1,12 +1,22 @@
 # Change Log
 
+#### 0.4.2 - December 2026
+
+- Added ReferenceFrame and TargetFrame as subclasses of Frame to simplify alignment. These classes now calculate their own alignment vectors. The reference uses the largest detected star as its anchor, while the target tries candidate stars in descending magnitude order.
+- Added `.align()` method to `TargetFrame` to warp a target frame's pixels to a reference frame using pre-computed alignment vectors. 
+- Added `ARCHITECTURE` markdown file, with a flowchart showing the processing flow and package dependencies.
+- Renamed `LightFrame` to `Frame` to reflect its role as a base class for reference and target frames. In future, it will also act as a base class for dark and calibration frames. 
+- Moved vector matching and warping into `startrack.alignment`; renamed the warp function to `warp_frame_with_coords()`.
+- Updated registration to use the new frame classes while retaining the existing tuning and parallel-processing workflow.
+- Added `LightFrame.show()` frame visualisation with detected-star overlays.
+
 #### 0.4.1 - November 2026
 
 - Reorganised the repository into `src`, `tests`, `examples`, and `docs`; moved the StarTrack package under `src/startrack`, the examples under `examples`, and this changelog under `docs`.
 - Added pytest coverage for astrometry, common utilities, frame handling, integration, registration, and post-processing, including baseline behavior and edge cases.
 - Fixed star-crop bounds at image edges, zero-valued gamma adjustment, saturated-background colour correction, and minimum clustering size for small post-processing images.
 - Fixed post-processing to resize the 2D segmentation labels and registration vector matching to compare complete coordinate pairs.
-- Added `docs/README.md` with setup and usage guidance for `ProjectMetadata`, `LightFrame`, `FrameStack`, `RegistrationEngine`, `IntegrationEngine`, and `PostProcessor`.
+- Added `docs/README.md` with setup and usage guidance for `ProjectMetadata`, `Frame`, `FrameStack`, `RegistrationEngine`, `IntegrationEngine`, and `PostProcessor`.
 
 #### 0.4.0 - November 2026
 
@@ -26,7 +36,7 @@
 
 #### 0.3.9 - August 2026
 - Moved star characterisation into `astrometry.star_detection` and added a shared blob centroid-and-intensity helper.
-- Renamed the `Starfield` counting and characterisation methods; updated `LightFrame` and `FrameTuner` to use them.
+- Renamed the `Starfield` counting and characterisation methods; updated `Frame` and `FrameTuner` to use them.
 - Changed star-mask preprocessing to blur the intensity crop before thresholding.
 - Moved the example and regression scripts into `StarTrack`. The regression script now reports peak memory and allocation differences.
 - Updated the displayed application version to 0.3.9.
@@ -66,16 +76,16 @@
 - Built-in visualisation functionality for histograms.
 
 #### 0.3.2 - March 2026
-- Created `FrameTuner`, a module responsible for all `LightFrame` hyperparameter tuning, under the `FrameStack` module.
-- Moved all tuning logic from `LightFrame` to `FrameTuner`.
+- Created `FrameTuner`, a module responsible for all `Frame` hyperparameter tuning, under the `FrameStack` module.
+- Moved all tuning logic from `Frame` to `FrameTuner`.
 - Refactored `FrameStack` to integrate the new `FrameTuner` module.
-- Reduced the tolerance required for the bisection optimisation solver logic in `FrameTuner` to converge, resulting in faster optimisation of `LightFrame` hyperparameters. 
+- Reduced the tolerance required for the bisection optimisation solver logic in `FrameTuner` to converge, resulting in faster optimisation of `Frame` hyperparameters. 
 - Improved general legibility of code with docstrings and comments. 
 
 #### 0.3.1 - March 2026
 - Renamed `StackedImage` to `PostProcessor`.
-- Refactored `LightFrame` to split functionality into private methods and improve legibility. 
-- Fixed bug causing automatic threshold tuning process in `LightFrame` to produce an error. 
+- Refactored `Frame` to split functionality into private methods and improve legibility. 
+- Fixed bug causing automatic threshold tuning process in `Frame` to produce an error. 
 - Created `denoiser` module (currently empty). This will include the following objects for CNN deep learning for denoising: `dataset`, `model`, `train`, `inference`. 
 - Improved general legibility of code with docstrings and comments. 
 

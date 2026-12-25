@@ -3,7 +3,7 @@ import numpy as np
 
 def assess_if_vectors_match(ref_geometry: dict, candidate_target_geometry: dict, ref_centroids: np.ndarray, target_centroids: np.ndarray, idx_candidate_anchor: int) -> dict:
 
-    # The reference frame will always have fewer identified alignment stars than the target reference frames (e.g. 5 vs 10).
+    # The reference frame will always have fewer identified alignment stars than the target reference frame (e.g. 5 vs 10).
     # The job of this method is to run through each of the 5 reference alignment stars, and work out which of the 10 stars in the target frame are identical to those 5 stars.
     # TODO: Re-factor this and _match_target_vector_to_ref_vector to be vectorised
 

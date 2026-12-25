@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
-from startrack.frames import loading
+from startrack.frame import loading
 
 
 @pytest.mark.parametrize("suffix", [".jpg", ".jpeg", ".png"])

@@ -1,18 +1,22 @@
+from typing import Self, get_type_hints
+
 import numpy as np
 import pytest
 
-from startrack.frames import light_frame
-from startrack.frames.light_frame import LightFrame
+from startrack.frame import frame as frame_module
+from startrack.frame.frame import Frame
+from startrack.frame.reference_frame import ReferenceFrame
+from startrack.frame.target_frame import TargetFrame
 
 
-def make_frame(tmp_path, **kwargs):
+def make_frame(tmp_path, frame_type=Frame, **kwargs):
     settings = {
         "frame_name": "light.png",
         "frame_directory": tmp_path,
         "n_alignment_stars": 2,
     }
     settings.update(kwargs)
-    return LightFrame(**settings)
+    return frame_type(**settings)
 
 
 def test_frame_path_combines_configured_directory_and_name(tmp_path):
@@ -28,26 +32,34 @@ def test_light_frame_attributes_are_write_once(tmp_path):
         frame.config = frame.config
 
 
-def test_generate_runs_pipeline_with_configured_min_pixels(monkeypatch, tmp_path):
+@pytest.mark.parametrize("frame_type", [Frame, ReferenceFrame, TargetFrame])
+def test_generate_return_annotation_preserves_subclass_type(frame_type):
+    assert get_type_hints(frame_type.generate)["return"] is Self
+
+
+@pytest.mark.parametrize("frame_type", [Frame, ReferenceFrame, TargetFrame])
+def test_generate_runs_pipeline_with_configured_min_pixels(monkeypatch, tmp_path, frame_type):
     mono = np.zeros((4, 5), dtype=np.uint8)
     binary = np.ones((4, 5), dtype=np.uint8)
     pixels = np.array([[1, 2]])
     centroids = np.array([[2.0, 1.0]])
     magnitudes = np.array([50])
     calls = {}
-    frame = make_frame(tmp_path, min_pixels=11, binary_threshold=180)
+    frame = make_frame(
+        tmp_path, frame_type=frame_type, min_pixels=11, binary_threshold=180
+    )
 
-    monkeypatch.setattr(light_frame, "load_mono_frame", lambda **kwargs: mono)
+    monkeypatch.setattr(frame_module, "load_mono_frame", lambda **kwargs: mono)
     monkeypatch.setattr(
-        light_frame, "get_binary_frame_from_mono", lambda **kwargs: binary
+        frame_module, "get_binary_frame_from_mono", lambda **kwargs: binary
     )
     monkeypatch.setattr(
-        light_frame,
+        frame_module,
         "detect_stars",
         lambda **kwargs: calls.update(detect=kwargs) or (1, pixels),
     )
     monkeypatch.setattr(
-        light_frame,
+        frame_module,
         "characterise_stars",
         lambda **kwargs: calls.update(characterise=kwargs)
         or (centroids, magnitudes),
@@ -56,6 +68,7 @@ def test_generate_runs_pipeline_with_configured_min_pixels(monkeypatch, tmp_path
     result = frame.generate()
 
     assert result is frame
+    assert type(result) is frame_type
     assert frame.min_pixels == 11
     assert frame.n_stars == 1
     assert frame.pixels_in_stars is pixels
@@ -70,15 +83,16 @@ def test_generate_runs_pipeline_with_configured_min_pixels(monkeypatch, tmp_path
     assert calls["characterise"]["threshold"] == 180
 
 
+@pytest.mark.parametrize("frame_type", [Frame, ReferenceFrame, TargetFrame])
 def test_generate_uses_tuner_when_min_pixels_is_not_configured(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, frame_type
 ):
     mono = np.zeros((3, 3), dtype=np.uint8)
     binary = np.zeros((3, 3), dtype=np.uint8)
     tuner_calls = []
-    monkeypatch.setattr(light_frame, "load_mono_frame", lambda **kwargs: mono)
+    monkeypatch.setattr(frame_module, "load_mono_frame", lambda **kwargs: mono)
     monkeypatch.setattr(
-        light_frame, "get_binary_frame_from_mono", lambda **kwargs: binary
+        frame_module, "get_binary_frame_from_mono", lambda **kwargs: binary
     )
 
     class FakeTuner:
@@ -90,53 +104,26 @@ def test_generate_uses_tuner_when_min_pixels_is_not_configured(
         def tune_min_pixels(self):
             tuner_calls.append("tuned")
 
-    monkeypatch.setattr(light_frame, "FrameTuner", FakeTuner)
+    monkeypatch.setattr(frame_module, "FrameTuner", FakeTuner)
     monkeypatch.setattr(
-        light_frame, "detect_stars", lambda **kwargs: (0, np.empty((0, 2)))
+        frame_module, "detect_stars", lambda **kwargs: (0, np.empty((0, 2)))
     )
     monkeypatch.setattr(
-        light_frame,
+        frame_module,
         "characterise_stars",
         lambda **kwargs: (np.empty((0, 2)), np.empty(0)),
     )
-    frame = make_frame(tmp_path, min_pixels=None)
+    frame = make_frame(tmp_path, frame_type=frame_type, min_pixels=None)
 
-    frame.generate()
+    result = frame.generate()
 
+    assert result is frame
+    assert type(result) is frame_type
     assert tuner_calls == [(frame.config, mono), "tuned"]
     assert frame.min_pixels == 23
 
 
-def test_compute_geometry_from_largest_star_uses_highest_magnitude(
-    monkeypatch, tmp_path
-):
-    frame = make_frame(tmp_path)
-    frame.magnitude_list = np.array([5, 50, 20])
-    expected_geometry = {"i_ref_star": 1}
-    calls = []
-
-    monkeypatch.setattr(
-        frame,
-        "compute_geometry_from_index_star",
-        lambda i_ref_star: calls.append(i_ref_star) or expected_geometry,
-    )
-
-    result = frame.compute_geometry_from_largest_star()
-
-    assert result is frame
-    assert frame.geometry is expected_geometry
-    assert calls == [1]
-
-
-def test_compute_geometry_from_largest_star_rejects_empty_catalogue(tmp_path):
-    frame = make_frame(tmp_path)
-    frame.magnitude_list = np.array([])
-
-    with pytest.raises(ValueError, match="no stars"):
-        frame.compute_geometry_from_largest_star()
-
-
-def test_compute_geometry_from_index_star_delegates_to_geometry_helper(
+def test_compute_geometry_delegates_to_geometry_helper(
     monkeypatch, tmp_path
 ):
     frame = make_frame(tmp_path)
@@ -145,12 +132,12 @@ def test_compute_geometry_from_index_star_delegates_to_geometry_helper(
     expected = {"ref_star": [1, 2]}
     calls = []
     monkeypatch.setattr(
-        light_frame,
+        frame_module,
         "compute_vectors_from_index_star",
         lambda **kwargs: calls.append(kwargs) or expected,
     )
 
-    result = frame.compute_geometry_from_index_star(0)
+    result = frame.compute_geometry(0)
 
     assert result is expected
     assert calls == [{"i_ref_star": 0, "centroid_list": centroids}]
@@ -171,21 +158,15 @@ def test_load_data_returns_channels_first(
     mono = np.arange(6, dtype=np.uint8).reshape((2, 3))
     calls = []
     monkeypatch.setattr(
-        light_frame,
+        frame_module,
         "load_rgb_frame",
         lambda **kwargs: calls.append(("rgb", kwargs)) or rgb,
     )
     monkeypatch.setattr(
-        light_frame,
+        frame_module,
         "load_mono_frame",
         lambda **kwargs: calls.append(("mono", kwargs)) or mono,
     )
-    if colour == "rgb+mono":
-        monkeypatch.setattr(
-            light_frame.cv2,
-            "cvtColor",
-            lambda image, code: calls.append(("gray", code)) or mono,
-        )
     frame = make_frame(tmp_path)
 
     result = frame.load_data(colour, bit_depth=16)
@@ -207,7 +188,7 @@ def test_load_data_passes_frame_path_and_bit_depth(monkeypatch, tmp_path):
     calls = []
     mono = np.zeros((2, 2), dtype=np.uint8)
     monkeypatch.setattr(
-        light_frame,
+        frame_module,
         "load_mono_frame",
         lambda **kwargs: calls.append(kwargs) or mono,
     )
@@ -217,18 +198,19 @@ def test_load_data_passes_frame_path_and_bit_depth(monkeypatch, tmp_path):
     assert calls == [{"load_path": tmp_path / "light.png", "bit_depth": 16}]
 
 
+def test_load_data_can_reload_without_storing_pixels(monkeypatch, tmp_path):
+    images = iter([np.zeros((2, 2)), np.ones((2, 2))])
+    monkeypatch.setattr(frame_module, "load_mono_frame", lambda **kwargs: next(images))
+    frame = make_frame(tmp_path)
+
+    first = frame.load_data("mono", bit_depth=8)
+    second = frame.load_data("mono", bit_depth=8)
+
+    np.testing.assert_array_equal(first, np.zeros((1, 2, 2)))
+    np.testing.assert_array_equal(second, np.ones((1, 2, 2)))
+    assert not hasattr(frame, "_data")
+
+
 def test_load_data_rejects_unknown_colour_mode(tmp_path):
     with pytest.raises(ValueError, match="Invalid colour mode"):
         make_frame(tmp_path).load_data("infrared", bit_depth=8)
-
-
-def test_assign_geometry_and_alignment_vectors_store_values(tmp_path):
-    frame = make_frame(tmp_path)
-    geometry = {"ref_star": [1, 2]}
-    vectors = {"coords": np.array([[1, 2]])}
-
-    frame.assign_geometry(geometry)
-    frame.assign_alignment_vectors(vectors)
-
-    assert frame.geometry is geometry
-    assert frame.alignment_vectors is vectors

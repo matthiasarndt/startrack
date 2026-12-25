@@ -46,7 +46,7 @@ def test_initialise_registration_requires_two_frames(tmp_path, monkeypatch):
     registration = make_engine(tmp_path)
     monkeypatch.setattr(engine, "list_data_in_directory", lambda directory: ["only.nef"])
 
-    with pytest.raises(ValueError, match="Minimum of 2 frames"):
+    with pytest.raises(ValueError, match="Minimum of 2 frame"):
         registration._initialise_registration()
     assert registration.config.working_directory.exists()
 
@@ -60,23 +60,17 @@ def test_register_reference_frame_uses_saved_tuning_values(
     registration.frame_list = ["ref.nef", "target.nef"]
     fake_ref = SimpleNamespace(
         generate=lambda: fake_ref,
-        compute_geometry_from_largest_star=lambda: None,
-        assign_alignment_vectors=lambda value: setattr(
-            fake_ref, "alignment_vectors", value
+        compute_alignment_vectors=lambda: setattr(
+            fake_ref, "alignment_vectors", {"coords": np.array([[1, 2]])}
         ),
     )
     created = []
 
-    def fake_light_frame(**kwargs):
+    def fake_reference_frame(**kwargs):
         created.append(kwargs)
         return fake_ref
 
-    monkeypatch.setattr(engine, "LightFrame", fake_light_frame)
-    monkeypatch.setattr(
-        engine,
-        "compute_ref_alignment_vectors",
-        lambda frame: {"coords": np.array([[1, 2]])},
-    )
+    monkeypatch.setattr(engine, "ReferenceFrame", fake_reference_frame)
 
     result = registration._register_reference_frame()
 
@@ -118,11 +112,8 @@ def test_register_reference_frame_tunes_both_settings_when_absent(
             generated_frames.append(self)
             return self
 
-        def compute_geometry_from_largest_star(self):
-            pass
-
-        def assign_alignment_vectors(self, vectors):
-            self.alignment_vectors = vectors
+        def compute_alignment_vectors(self):
+            self.alignment_vectors = {"coords": []}
 
     class FakeExecutor:
         def __init__(self, max_workers):
@@ -137,17 +128,25 @@ def test_register_reference_frame_tunes_both_settings_when_absent(
         def map(self, function, frames):
             return [function(frame) for frame in frames]
 
-    monkeypatch.setattr(engine, "LightFrame", FakeFrame)
+    class FakeReferenceFrame(FakeFrame):
+        pass
+
+    class FakeTargetFrame(FakeFrame):
+        pass
+
+    monkeypatch.setattr(engine, "ReferenceFrame", FakeReferenceFrame)
+    monkeypatch.setattr(engine, "TargetFrame", FakeTargetFrame)
     monkeypatch.setattr(engine, "ProcessPoolExecutor", FakeExecutor)
-    monkeypatch.setattr(
-        engine, "compute_ref_alignment_vectors", lambda frame: {"coords": []}
-    )
 
     registration._register_reference_frame()
 
     assert registration.ref_min_pixels == 20
     assert registration.target_min_pixels == 60
     assert len(generated_frames) == 2
+    assert isinstance(generated_frames[0], FakeReferenceFrame)
+    assert isinstance(generated_frames[1], FakeTargetFrame)
+    assert generated_frames[0].settings["frame_name"] == "ref.nef"
+    assert generated_frames[1].settings["frame_name"] == "ref.nef"
 
 
 def test_register_target_frames_skips_worker_errors_and_writes_success(

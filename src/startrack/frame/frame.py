@@ -1,13 +1,17 @@
-import cv2
+import math
+from typing import Self
+
 import numpy as np
+from matplotlib import pyplot as plt
+from matplotlib.patches import Circle
 
 from startrack.astrometry.geometry import compute_vectors_from_index_star
 from startrack.astrometry.stars import characterise_stars, detect_stars
-from startrack.frames.loading import load_mono_frame, get_binary_frame_from_mono, load_rgb_frame
-from startrack.frames.config import FrameConfig
-from startrack.frames.tuner import FrameTuner
+from startrack.frame.loading import load_mono_frame, get_binary_frame_from_mono, load_rgb_frame
+from startrack.frame.config import FrameConfig
+from startrack.frame.tuner import FrameTuner
 
-class LightFrame:
+class Frame:
     def __init__(self, **kwargs):
         self.config = FrameConfig(**kwargs)
         self.search_radius = self.config.search_radius
@@ -31,7 +35,7 @@ class LightFrame:
     def frame_path(self):
         return self.config.frame_directory / self.config.frame_name
 
-    def generate(self) -> "LightFrame":
+    def generate(self) -> Self:
 
         mono_frame = load_mono_frame(load_path=self.frame_path, bit_depth=8)
 
@@ -65,20 +69,10 @@ class LightFrame:
         self.shape = mono_frame.shape
         return self
 
-    def compute_geometry_from_largest_star(self):
-        if self.magnitude_list.size == 0:
-            raise ValueError("Cannot compute geometry: no stars were detected in the frame.")
-
-        self.geometry = self.compute_geometry_from_index_star(i_ref_star=np.argmax(self.magnitude_list))
-        return self
-
-    def compute_geometry_from_index_star(self, i_ref_star):
+    def compute_geometry(self, i_ref_star):
         return compute_vectors_from_index_star(i_ref_star=i_ref_star, centroid_list=self.centroid_list)
 
-    def assign_geometry(self, geometry: dict):
-        self.geometry = geometry
-
-    def assign_alignment_vectors(self, alignment_vector: dict):
+    def _assign_alignment_vectors(self, alignment_vector: dict):
         self.alignment_vectors = alignment_vector
 
     def load_data(self, colour: str, bit_depth: int) -> np.ndarray:
@@ -97,9 +91,45 @@ class LightFrame:
                 rgb_frame = load_rgb_frame(
                     load_path=self.frame_path, bit_depth=bit_depth
                 )
-                mono_frame = cv2.cvtColor(rgb_frame, cv2.COLOR_RGB2GRAY)
+                mono_frame = load_mono_frame(
+                    load_path=self.frame_path, bit_depth=bit_depth
+                )
                 return np.concatenate(
                     (mono_frame[np.newaxis, :, :], np.moveaxis(rgb_frame, -1, 0))
                 )
             case _:
                 raise ValueError(f"Invalid colour mode: {colour}")
+
+    def show(self, colour: str = "mono", bit_depth: int = 16):
+        frame_data = self.load_data(colour=colour, bit_depth=bit_depth)
+        if colour == "mono":
+            image = frame_data[0]
+            cmap = "gray"
+        elif colour == "rgb":
+            image = np.moveaxis(frame_data, 0, -1)
+            cmap = None
+        else:
+            image = np.moveaxis(frame_data[1:], 0, -1)
+            cmap = None
+
+        _, ax = plt.subplots()
+        ax.imshow(image, cmap=cmap)
+
+        centroids = getattr(self, "centroid_list", None)
+        magnitudes = getattr(self, "magnitude_list", None)
+        if centroids is not None and magnitudes is not None:
+            for (x, y), magnitude in zip(centroids, magnitudes):
+                if np.isfinite(magnitude) and magnitude > 0:
+                    radius = math.sqrt(magnitude / math.pi)
+                    ax.add_patch(
+                        Circle(
+                            (x, y),
+                            radius=radius,
+                            fill=False,
+                            edgecolor="red",
+                        )
+                    )
+
+        ax.set_title(self.config.frame_name)
+        ax.set_axis_off()
+        plt.show()

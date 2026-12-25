@@ -33,7 +33,7 @@ if __name__ == "__main__":
         and project_metadata.target_min_pixels is not None
     )
 
-    # 4. Register the frames to create the frame stack
+    # 4. Register the frame to create the frame stack
     if REGISTER:
         registrator = RegistrationEngine(
             data_directory=data_directory,

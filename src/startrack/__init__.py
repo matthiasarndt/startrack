@@ -1,3 +1,3 @@
 from .common.info import Info
-from .frames.stack import FrameStack
-from .frames.light_frame import LightFrame
+from .frame.stack import FrameStack
+from .frame.frame import Frame
