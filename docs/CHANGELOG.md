@@ -5,7 +5,7 @@
 - Added automatic binary-threshold tuning in `FrameTuner`, replacing the default value of 250. This tuner target a binary mask containing approximately the top 0.1% of a frames pixels. Automatic thresholding was previously removed for `v0.4.0`. 
 - Integrated improvements to frame tuning into `Frame`, allowing for automatic tuning for only parameters not supplied. 
 - Improved tuning performance by pre-computing and reusing star neighbour counts and pairwise distances, which is used for example in silhouette scoring. One profile comparison showed a reduction in runtime of ~20%.
-- Renamed `Frame.load_data()` to `Frame.load_raw_data()` to reflect .
+- Renamed `Frame.load_data()` to `Frame.load_raw_data()` to reflect that the method is loading the raw data, rather than any data which has had any transformation (e.g. warping/rotation) applied to it. 
 - Added `pyproject.toml` for installation package dependencies.
 
 #### 0.4.2 - December 2026
