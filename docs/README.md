@@ -6,9 +6,14 @@ the resulting images.
 
 See [Architecture](ARCHITECTURE.md) for the processing flow and package dependencies.
 
-The Python package is located in `src/startrack`. When running from a checkout,
-make sure `src` is on Python's import path (for example, configure `PYTHONPATH`
-to include the repository's `src` directory).
+The Python package is located in `src/startrack`. From the repository root,
+install the local checkout into your virtual environment in editable mode:
+
+```powershell
+python -m pip install -e .
+```
+
+This makes the package importable while using the local source files.
 
 The examples below use `pathlib.Path` and assume the required image files are
 available in the specified directories.
@@ -121,7 +126,7 @@ target = TargetFrame(
 ).generate()
 target.compute_alignment_vectors(reference)
 
-target_data = target.load_data(colour="mono", bit_depth=16)
+target_data = target.load_raw_data(colour="mono", bit_depth=16)
 aligned_data = target.align(target_data, reference.alignment_vectors)
 ```
 

@@ -2,8 +2,23 @@ import math
 
 import numpy as np
 from sklearn.cluster import MiniBatchKMeans
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import silhouette_score, pairwise_distances
 from sklearn.utils import resample
+
+
+def count_blob_neighbours(search_array, search_distance):
+    bright_y, bright_x = np.where(search_array == 255)
+    pixels = np.column_stack((bright_x, bright_y))
+    neighbour_counts = np.empty(len(pixels), dtype=int)
+
+    for i, (x, y) in enumerate(pixels):
+        neighbours = (
+            (np.abs(bright_x - x) < search_distance)
+            & (np.abs(bright_y - y) < search_distance)
+        )
+        neighbour_counts[i] = np.count_nonzero(neighbours)
+
+    return pixels, neighbour_counts
 
 
 def identify_pixels_in_blobs(search_array, search_distance, minimum_pixels_for_blob):
@@ -62,11 +77,13 @@ def count_blobs_with_kmeans(
     else:
         fitting_array = pixels_in_blobs
 
+    distances = pairwise_distances(fitting_array, metric="euclidean")
+
     silhouette_score_list = []
     for k in blob_size_list:
         kmeans = MiniBatchKMeans(n_clusters=k, random_state=random_state)
         labels = kmeans.fit_predict(fitting_array)
-        score = silhouette_score(fitting_array, labels, n_jobs=1)
+        score = silhouette_score(distances, labels, metric="precomputed")
         silhouette_score_list.append(score)
 
     silhouette_scores = np.array(silhouette_score_list)

@@ -17,7 +17,7 @@ def test_frame_config_preserves_required_and_default_values(tmp_path):
     assert config.frame_directory == tmp_path
     assert config.n_alignment_stars == 5
     assert config.min_pixels is None
-    assert config.binary_threshold == 250
+    assert config.binary_threshold is None
     assert config.verbosity == 0
     assert config.search_radius == 20
     assert config.crop_factor == 0.85

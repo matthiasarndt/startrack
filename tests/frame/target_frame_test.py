@@ -124,12 +124,14 @@ def test_chained_subclass_generation_and_alignment(monkeypatch, tmp_path):
     monkeypatch.setattr(frame_module, "characterise_stars", characterise)
 
     ref = ReferenceFrame(
-        frame_directory=tmp_path, frame_name="ref.png", n_alignment_stars=4, min_pixels=1
+        frame_directory=tmp_path, frame_name="ref.png", n_alignment_stars=4, min_pixels=1,
+        binary_threshold=250
     ).generate().compute_alignment_vectors()
     target = TargetFrame(
-        frame_directory=tmp_path, frame_name="target.png", n_alignment_stars=4, min_pixels=1
+        frame_directory=tmp_path, frame_name="target.png", n_alignment_stars=4, min_pixels=1,
+        binary_threshold=250
     ).generate().compute_alignment_vectors(ref)
-    data = target.load_data(colour="mono", bit_depth=8)
+    data = target.load_raw_data(colour="mono", bit_depth=8)
     aligned = target.align(data, ref.alignment_vectors)
 
     assert type(ref) is ReferenceFrame

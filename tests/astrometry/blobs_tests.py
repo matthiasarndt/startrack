@@ -4,6 +4,31 @@ import pytest
 from startrack.astrometry import blobs
 
 
+@pytest.mark.parametrize("search_distance", [1, 2, 2.5])
+@pytest.mark.parametrize("minimum_pixels", [0, 3, 8])
+def test_cached_neighbour_counts_match_blob_identification(search_distance, minimum_pixels):
+    search_array = np.zeros((7, 7), dtype=np.uint8)
+    search_array[2:5, 2:5] = 255
+    search_array[0, 0] = 255
+    search_array[6, 6] = 1
+
+    pixels, counts = blobs.count_blob_neighbours(search_array, search_distance)
+    _, expected = blobs.identify_pixels_in_blobs(
+        search_array, search_distance, minimum_pixels
+    )
+
+    np.testing.assert_array_equal(
+        pixels[counts > minimum_pixels + 1], expected.reshape(-1, 2)
+    )
+
+
+def test_count_blob_neighbours_handles_empty_image():
+    pixels, counts = blobs.count_blob_neighbours(np.zeros((2, 2)), 2)
+
+    assert pixels.shape == (0, 2)
+    assert counts.shape == (0,)
+
+
 def test_identify_pixels_in_blobs_marks_pixels_in_dense_neighborhood():
     search_array = np.zeros((7, 7), dtype=np.uint8)
     search_array[2:5, 2:5] = 255
@@ -107,7 +132,9 @@ def test_count_blobs_with_kmeans_selects_candidate_with_best_silhouette(
     monkeypatch.setattr(
         blobs,
         "silhouette_score",
-        lambda pixels, labels, n_jobs: scores_by_k[int(labels[0])],
+        lambda distances, labels, metric: scores_by_k[int(labels[0])]
+        if metric == "precomputed" and distances.shape == (5, 5)
+        else pytest.fail("Expected precomputed pairwise distances"),
     )
     pixels = np.array([[0, 0], [1, 1], [10, 10], [11, 11], [20, 20]])
 

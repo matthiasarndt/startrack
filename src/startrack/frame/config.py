@@ -8,7 +8,7 @@ class FrameConfig:
     frame_directory: Path
     n_alignment_stars: int
     min_pixels: int | None = None
-    binary_threshold: int = 250
+    binary_threshold: int | None = None
     verbosity: int = 0
     search_radius: int = 20
     crop_factor: float | int = 0.85

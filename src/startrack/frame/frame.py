@@ -15,7 +15,7 @@ class Frame:
     def __init__(self, **kwargs):
         self.config = FrameConfig(**kwargs)
         self.search_radius = self.config.search_radius
-        self.binary_threshold = self.config.binary_threshold
+        self.binary_threshold: int
         self.min_pixels: int
         self.pixels_in_stars: np.ndarray
         self.n_stars: int
@@ -36,25 +36,31 @@ class Frame:
         return self.config.frame_directory / self.config.frame_name
 
     def generate(self) -> Self:
-
         mono_frame = load_mono_frame(load_path=self.frame_path, bit_depth=8)
 
-        binary_frame = get_binary_frame_from_mono(
-            mono_frame=mono_frame,
-            binary_threshold=self.config.binary_threshold,
-            blur_radius=self.config.blur_radius,
-            crop_factor=self.config.crop_factor
-        )
+        if self.config.binary_threshold is None or self.config.min_pixels is None:
+            tuner = FrameTuner(frame_config=self.config, mono_frame=mono_frame)
+
+        if self.config.binary_threshold is None:
+            binary_threshold_mask = tuner.tune_binary_threshold()
+            self.binary_threshold = tuner.tuned_binary_threshold
+        else:
+            self.binary_threshold = self.config.binary_threshold
+            binary_threshold_mask = get_binary_frame_from_mono(
+                mono_frame=mono_frame,
+                binary_threshold=self.binary_threshold,
+                blur_radius=self.config.blur_radius,
+                crop_factor=self.config.crop_factor
+            )
 
         if self.config.min_pixels is None:
-            tuner = FrameTuner(frame_config=self.config, mono_frame=mono_frame)
-            tuner.tune_min_pixels()
+            tuner.tune_min_pixels(binary_threshold_mask=binary_threshold_mask)
             self.min_pixels = tuner.tuned_min_pixels
         else:
             self.min_pixels = self.config.min_pixels
 
         self.n_stars, self.pixels_in_stars = detect_stars(
-            binary_frame=binary_frame,
+            binary_frame=binary_threshold_mask,
             search_radius=self.config.search_radius,
             min_pixels=self.min_pixels,
         )
@@ -63,7 +69,7 @@ class Frame:
             n_stars=self.n_stars,
             pixels_in_stars=self.pixels_in_stars,
             mono_frame=mono_frame,
-            threshold=self.config.binary_threshold,
+            threshold=self.binary_threshold,
         )
 
         self.shape = mono_frame.shape
@@ -75,7 +81,7 @@ class Frame:
     def _assign_alignment_vectors(self, alignment_vector: dict):
         self.alignment_vectors = alignment_vector
 
-    def load_data(self, colour: str, bit_depth: int) -> np.ndarray:
+    def load_raw_data(self, colour: str, bit_depth: int) -> np.ndarray:
         match colour:
             case "mono":
                 mono_frame = load_mono_frame(
@@ -101,7 +107,7 @@ class Frame:
                 raise ValueError(f"Invalid colour mode: {colour}")
 
     def show(self, colour: str = "mono", bit_depth: int = 16):
-        frame_data = self.load_data(colour=colour, bit_depth=bit_depth)
+        frame_data = self.load_raw_data(colour=colour, bit_depth=bit_depth)
         if colour == "mono":
             image = frame_data[0]
             cmap = "gray"

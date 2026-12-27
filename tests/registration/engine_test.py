@@ -207,7 +207,7 @@ def test_register_frames_writes_reference_closes_stack_and_returns_none(
     reference_data = np.ones((1, 2, 2))
     registration.ref_frame = SimpleNamespace(
         shape=(2, 2),
-        load_data=lambda **kwargs: reference_data,
+        load_raw_data=lambda **kwargs: reference_data,
     )
 
     class FakeStack:

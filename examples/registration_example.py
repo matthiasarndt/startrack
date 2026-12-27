@@ -50,7 +50,7 @@ if __name__ == "__main__":
     target_frame.compute_alignment_vectors(ref_frame)
 
     # 7. Load target frame from disk and align
-    target_data = target_frame.load_data(colour="mono", bit_depth=8)
+    target_data = target_frame.load_raw_data(colour="mono", bit_depth=8)
     target_frame_aligned = target_frame.align(
         target_data=target_data,
         ref_alignment_vectors=ref_frame.alignment_vectors,

@@ -39,7 +39,7 @@ def _target_frame_registration_worker(arg_tuple):
         )
         target_frame.generate()
         target_frame.compute_alignment_vectors(arg_tuple.ref_frame)
-        target_data = target_frame.load_data(
+        target_data = target_frame.load_raw_data(
             colour=arg_tuple.colours, bit_depth=arg_tuple.bit_depth
         )
         aligned_data = target_frame.align(

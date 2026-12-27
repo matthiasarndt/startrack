@@ -1,8 +1,16 @@
 # Change Log
 
+#### 0.4.3 - December 2026
+
+- Added automatic binary-threshold tuning in `FrameTuner`, replacing the default value of 250. This tuner target a binary mask containing approximately the top 0.1% of a frames pixels. Automatic thresholding was previously removed for `v0.4.0`. 
+- Integrated improvements to frame tuning into `Frame`, allowing for automatic tuning for only parameters not supplied. 
+- Improved tuning performance by pre-computing and reusing star neighbour counts and pairwise distances, which is used for example in silhouette scoring. One profile comparison showed a reduction in runtime of ~20%.
+- Renamed `Frame.load_data()` to `Frame.load_raw_data()` to reflect .
+- Added `pyproject.toml` for installation package dependencies.
+
 #### 0.4.2 - December 2026
 
-- Added ReferenceFrame and TargetFrame as subclasses of Frame to simplify alignment. These classes now calculate their own alignment vectors. The reference uses the largest detected star as its anchor, while the target tries candidate stars in descending magnitude order.
+- Added `ReferenceFrame` and `TargetFrame` as subclasses of `Frame` to massively simplify the API for the alignment process. These classes now calculate their own alignment vectors. The reference uses the largest detected star as its anchor, while the target tries candidate stars in descending magnitude order. Examples have been updated. 
 - Added `.align()` method to `TargetFrame` to warp a target frame's pixels to a reference frame using pre-computed alignment vectors. 
 - Added `ARCHITECTURE` markdown file, with a flowchart showing the processing flow and package dependencies.
 - Renamed `LightFrame` to `Frame` to reflect its role as a base class for reference and target frames. In future, it will also act as a base class for dark and calibration frames. 

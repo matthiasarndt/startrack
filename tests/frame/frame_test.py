@@ -84,43 +84,77 @@ def test_generate_runs_pipeline_with_configured_min_pixels(monkeypatch, tmp_path
 
 
 @pytest.mark.parametrize("frame_type", [Frame, ReferenceFrame, TargetFrame])
-def test_generate_uses_tuner_when_min_pixels_is_not_configured(
-    monkeypatch, tmp_path, frame_type
+@pytest.mark.parametrize(
+    ("binary_threshold", "min_pixels"),
+    [(180, 11), (180, None), (None, 11), (None, None), (0, 0)],
+)
+def test_generate_tunes_only_missing_parameters(
+    monkeypatch, tmp_path, frame_type, binary_threshold, min_pixels
 ):
     mono = np.zeros((3, 3), dtype=np.uint8)
     binary = np.zeros((3, 3), dtype=np.uint8)
     tuner_calls = []
+    calls = {}
     monkeypatch.setattr(frame_module, "load_mono_frame", lambda **kwargs: mono)
     monkeypatch.setattr(
-        frame_module, "get_binary_frame_from_mono", lambda **kwargs: binary
+        frame_module, "get_binary_frame_from_mono",
+        lambda **kwargs: calls.update(binary=kwargs) or binary,
     )
 
     class FakeTuner:
         tuned_min_pixels = 23
+        tuned_binary_threshold = 200
 
         def __init__(self, frame_config, mono_frame):
-            tuner_calls.append((frame_config, mono_frame))
+            assert frame_config is frame.config
+            assert mono_frame is mono
+            tuner_calls.append("created")
 
-        def tune_min_pixels(self):
-            tuner_calls.append("tuned")
+        def tune_binary_threshold(self):
+            tuner_calls.append("threshold")
+            return binary
+
+        def tune_min_pixels(self, binary_threshold_mask):
+            assert binary_threshold_mask is binary
+            tuner_calls.append("min_pixels")
 
     monkeypatch.setattr(frame_module, "FrameTuner", FakeTuner)
     monkeypatch.setattr(
-        frame_module, "detect_stars", lambda **kwargs: (0, np.empty((0, 2)))
+        frame_module, "detect_stars",
+        lambda **kwargs: calls.update(detect=kwargs) or (0, np.empty((0, 2))),
     )
     monkeypatch.setattr(
         frame_module,
         "characterise_stars",
-        lambda **kwargs: (np.empty((0, 2)), np.empty(0)),
+        lambda **kwargs: calls.update(characterise=kwargs)
+        or (np.empty((0, 2)), np.empty(0)),
     )
-    frame = make_frame(tmp_path, frame_type=frame_type, min_pixels=None)
+    frame = make_frame(
+        tmp_path, frame_type=frame_type, min_pixels=min_pixels,
+        binary_threshold=binary_threshold,
+    )
 
     result = frame.generate()
 
     assert result is frame
     assert type(result) is frame_type
-    assert tuner_calls == [(frame.config, mono), "tuned"]
-    assert frame.min_pixels == 23
+    expected_calls = []
+    if binary_threshold is None or min_pixels is None:
+        expected_calls.append("created")
+    if binary_threshold is None:
+        expected_calls.append("threshold")
+    if min_pixels is None:
+        expected_calls.append("min_pixels")
+    assert tuner_calls == expected_calls
+    assert frame.binary_threshold == (200 if binary_threshold is None else binary_threshold)
+    assert frame.min_pixels == (23 if min_pixels is None else min_pixels)
+    assert calls["detect"]["binary_frame"] is binary
+    assert calls["detect"]["min_pixels"] == frame.min_pixels
+    assert calls["characterise"]["threshold"] == frame.binary_threshold
+    if binary_threshold is None:
+        assert "binary" not in calls
+    else:
+        assert calls["binary"]["binary_threshold"] == binary_threshold
 
 
 def test_compute_geometry_delegates_to_geometry_helper(
@@ -169,7 +203,7 @@ def test_load_data_returns_channels_first(
     )
     frame = make_frame(tmp_path)
 
-    result = frame.load_data(colour, bit_depth=16)
+    result = frame.load_raw_data(colour, bit_depth=16)
 
     assert result.shape == expected_shape
     if colour == "mono":
@@ -193,7 +227,7 @@ def test_load_data_passes_frame_path_and_bit_depth(monkeypatch, tmp_path):
         lambda **kwargs: calls.append(kwargs) or mono,
     )
 
-    frame.load_data("mono", bit_depth=16)
+    frame.load_raw_data("mono", bit_depth=16)
 
     assert calls == [{"load_path": tmp_path / "light.png", "bit_depth": 16}]
 
@@ -203,8 +237,8 @@ def test_load_data_can_reload_without_storing_pixels(monkeypatch, tmp_path):
     monkeypatch.setattr(frame_module, "load_mono_frame", lambda **kwargs: next(images))
     frame = make_frame(tmp_path)
 
-    first = frame.load_data("mono", bit_depth=8)
-    second = frame.load_data("mono", bit_depth=8)
+    first = frame.load_raw_data("mono", bit_depth=8)
+    second = frame.load_raw_data("mono", bit_depth=8)
 
     np.testing.assert_array_equal(first, np.zeros((1, 2, 2)))
     np.testing.assert_array_equal(second, np.ones((1, 2, 2)))
@@ -213,4 +247,4 @@ def test_load_data_can_reload_without_storing_pixels(monkeypatch, tmp_path):
 
 def test_load_data_rejects_unknown_colour_mode(tmp_path):
     with pytest.raises(ValueError, match="Invalid colour mode"):
-        make_frame(tmp_path).load_data("infrared", bit_depth=8)
+        make_frame(tmp_path).load_raw_data("infrared", bit_depth=8)

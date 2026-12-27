@@ -49,7 +49,7 @@ def test_target_frame_worker_generates_loads_and_aligns(monkeypatch, tmp_path):
         def compute_alignment_vectors(self, reference):
             calls["reference"] = reference
 
-        def load_data(self, **kwargs):
+        def load_raw_data(self, **kwargs):
             calls["load"] = kwargs
             return target_data
 

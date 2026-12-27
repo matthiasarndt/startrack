@@ -60,7 +60,7 @@ class RegistrationEngine:
         # 4. Write reference frame into stack
         self.frame_stack.write_frame(
             self.i_ref_frame,
-            self.ref_frame.load_data(
+            self.ref_frame.load_raw_data(
                 colour=self.config.colours, bit_depth=self.config.bit_depth
             ),
         )
